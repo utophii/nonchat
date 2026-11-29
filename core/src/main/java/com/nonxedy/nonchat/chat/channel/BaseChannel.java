@@ -1,9 +1,11 @@
 package com.nonxedy.nonchat.chat.channel;
 
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
 import java.util.regex.Matcher;
@@ -20,6 +22,7 @@ import com.nonxedy.nonchat.util.chat.filters.LinkDetector;
 import com.nonxedy.nonchat.util.chat.formatting.HoverTextUtil;
 import com.nonxedy.nonchat.util.chat.MentionPatterns;
 import com.nonxedy.nonchat.util.chat.formatting.MentionColoring;
+import com.nonxedy.nonchat.util.core.colors.ColorFormat;
 import com.nonxedy.nonchat.util.core.colors.ColorUtil;
 import com.nonxedy.nonchat.util.items.detection.ItemDetector;
 import com.nonxedy.nonchat.util.items.display.ItemDisplayUtil;
@@ -454,11 +457,19 @@ public class BaseChannel implements Channel {
         return processMessageContent(player, message, inheritedColor, true);
     }
 
+    private static final Set<ColorFormat> LEGACY_FORMATS =
+            EnumSet.of(ColorFormat.LEGACY, ColorFormat.AMPERSAND_HEX, ColorFormat.BUNGEE_HEX);
+
+    private static boolean hasLegacyColorCodes(String message) {
+        return ColorUtil.detectAllFormats(message).stream().anyMatch(LEGACY_FORMATS::contains);
+    }
+
     private Component processMessageContent(Player player, String message, String inheritedColor, boolean colorMentions) {
         Component processedMessage;
 
-        // If message has color codes (like mention colors), use legacy processing to preserve colors
-        if (ColorUtil.hasColorCodes(message)) {
+        // If message has legacy color codes (like mention colors), use legacy processing to preserve colors.
+        // MiniMessage tags are parsed per segment by the interactive placeholder path as well.
+        if (hasLegacyColorCodes(message)) {
             processedMessage = processLegacyMessageContent(player, message, inheritedColor);
         } else {
             // Check if interactive placeholders are globally disabled

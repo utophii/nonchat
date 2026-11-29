@@ -156,7 +156,7 @@ public final class ColorUtil {
             "§x§([0-9a-fA-F])§([0-9a-fA-F])§([0-9a-fA-F])§([0-9a-fA-F])§([0-9a-fA-F])§([0-9a-fA-F])");
 
     static final Pattern MINIMESSAGE_TAG_PATTERN =
-            Pattern.compile("</?[a-zA-Z][a-zA-Z0-9_:-]*(?::[^<>\\r\\n]*)? >|<#[0-9a-fA-F]{6}>");
+            Pattern.compile("</?[a-zA-Z][a-zA-Z0-9_:-]*(?::[^<>\\r\\n]*)?>|<#[0-9a-fA-F]{6}>");
 
     private static final Pattern GRADIENT_PATTERN =
             Pattern.compile("(?i)<gradient:[^>]+>");
