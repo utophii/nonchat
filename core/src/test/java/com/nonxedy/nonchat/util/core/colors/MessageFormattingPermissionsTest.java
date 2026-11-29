@@ -61,6 +61,24 @@ class MessageFormattingPermissionsTest {
         }
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"<newline>", "<br>", "<NEWLINE>", "<selector:@a>", "<nbt:entity:'@s':Pos>",
+            "<key:key.jump>", "<lang:block.minecraft.diamond_block>"})
+    void strippingKeepsContentTagsLiteral(String tag) {
+        String input = "line1" + tag + "line2";
+        assertEquals(input, ColorUtil.stripFormatting(input));
+        assertEquals(input, plain(ColorUtil.parseComponent(input, sender)));
+        assertEquals(input, plain(ColorUtil.parser(input).player(sender).parse()));
+    }
+
+    @Test
+    void strippingStillRemovesStylingTags() {
+        String input = "&a<bold>a</bold> &#123456b <gradient:red:blue>c</gradient> "
+                + "<hover:show_text:'hint'><click:run_command:/op>d</click></hover> <insert:x><font:uniform>e</font></insert>";
+        assertEquals("a b c d e", ColorUtil.stripFormatting(input));
+        assertFalse(ColorUtil.stripFormatting("a<newline>b<br>c").contains("\n"));
+    }
+
     @Test
     void keepsColorsDecorationsAndGradients() {
         when(sender.hasPermission("nonchat.color")).thenReturn(true);

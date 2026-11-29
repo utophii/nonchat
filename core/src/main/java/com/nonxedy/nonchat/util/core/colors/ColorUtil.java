@@ -172,6 +172,16 @@ public final class ColorUtil {
             StandardTags.rainbow(), StandardTags.transition(), StandardTags.reset());
 
     /**
+     * Parser for stripping. It knows only the tags that style text without adding any,
+     * so they are dropped. Content tags such as newline, selector or nbt stay as literal text
+     * and cannot inject line breaks or other content into a stripped message.
+     */
+    private static final MiniMessage STRIP_PARSER = MiniMessage.builder()
+            .tags(TagResolver.resolver(MESSAGE_FORMATTING, StandardTags.font(), StandardTags.clickEvent(),
+                    StandardTags.hoverEvent(), StandardTags.insertion()))
+            .build();
+
+    /**
      * Parses message text with only text formatting and explicitly permitted events.
      * Callers enforce nonchat.color before adding inherited format colors.
      * A null sender grants no interactive tags. Server templates use parseComponent.
@@ -388,6 +398,8 @@ public final class ColorUtil {
 
     /**
      * Removes all color and formatting codes, returning plain visible text.
+     * Tags that insert content (for example {@code <newline>} or {@code <selector>})
+     * are kept as literal text instead of being rendered.
      *
      * @param message the raw message string
      * @return plain-text string without any formatting
@@ -395,7 +407,8 @@ public final class ColorUtil {
     public static @NotNull String stripFormatting(@NotNull String message) {
         if (message.isEmpty()) return message;
         try {
-            return PlainTextComponentSerializer.plainText().serialize(parseComponent(message));
+            return PlainTextComponentSerializer.plainText()
+                    .serialize(STRIP_PARSER.deserialize(normalizeToMiniMessage(message)));
         } catch (Exception e) {
             return stripFormattingFallback(message);
         }
