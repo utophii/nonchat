@@ -310,6 +310,25 @@ class BaseChannelChatColorTest {
         }
     }
 
+    @Test
+    void parsesTextAroundPingInsteadOfShowingCodes() {
+        when(f.nonchat.getChatColorHook()).thenReturn(null);
+        f.config.set("interactive-placeholders.enabled", true);
+        Component result = channel("&f{message}").formatMessage(f.player, "&&aaevil [ping] tail");
+        assertEquals("evil 0ms tail", plain(result));
+        assertColor(result, "evil", NamedTextColor.WHITE);
+        assertColor(result, "0ms", NamedTextColor.GREEN);
+        assertColor(result, "tail", NamedTextColor.WHITE);
+
+        when(f.player.hasPermission("nonchat.color")).thenReturn(true);
+        result = channel("&f{message}").formatMessage(f.player, "&chello [ping] &athere https://example.com");
+        assertEquals("hello 0ms there https://example.com", plain(result));
+        assertColor(result, "hello", NamedTextColor.RED);
+        assertColor(result, "there", NamedTextColor.GREEN);
+        assertEquals(ClickEvent.openUrl("https://example.com"),
+                glyphs(result).get(plain(result).indexOf("https://example.com")).style().clickEvent());
+    }
+
     private void pattern() {
         f.api.colorizer = (player, component) -> {
             AtomicInteger index = new AtomicInteger();

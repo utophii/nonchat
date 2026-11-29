@@ -8,6 +8,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 
 import com.nonxedy.nonchat.Nonchat;
+import com.nonxedy.nonchat.util.chat.filters.LinkDetector;
 
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.ComponentBuilder;
@@ -37,14 +38,14 @@ public class PingDetector {
         // Check if interactive placeholders are enabled
         Plugin plugin = Bukkit.getPluginManager().getPlugin("nonchat");
         if (!(plugin instanceof Nonchat nonchatPlugin)) {
-            return Component.text(text);
+            return LinkDetector.makeLinksClickable(text, player);
         }
         
         boolean globalEnabled = nonchatPlugin.getConfig().getBoolean("interactive-placeholders.enabled", true);
         boolean pingEnabled = nonchatPlugin.getConfig().getBoolean("interactive-placeholders.ping-enabled", true);
         
         if (!globalEnabled || !pingEnabled) {
-            return Component.text(text);
+            return LinkDetector.makeLinksClickable(text, player);
         }
         
         ComponentBuilder<?, ?> builder = Component.text().content("");
@@ -53,10 +54,10 @@ public class PingDetector {
         boolean foundPing = false;
         
         while (matcher.find()) {
-            // Add text before the placeholder
+            // Add text before the placeholder (with formatting and link detection)
             if (matcher.start() > lastEnd) {
                 String textBefore = text.substring(lastEnd, matcher.start());
-                builder.append(Component.text(textBefore));
+                builder.append(LinkDetector.makeLinksClickable(textBefore, player));
             }
             
             // Get player's ping
@@ -86,12 +87,12 @@ public class PingDetector {
             foundPing = true;
         }
         
-        // Add remaining text
+        // Add remaining text (with formatting and link detection)
         if (lastEnd < text.length()) {
             String remainingText = text.substring(lastEnd);
-            builder.append(Component.text(remainingText));
+            builder.append(LinkDetector.makeLinksClickable(remainingText, player));
         }
         
-        return foundPing ? builder.build() : Component.text(text);
+        return foundPing ? builder.build() : LinkDetector.makeLinksClickable(text, player);
     }
 }
