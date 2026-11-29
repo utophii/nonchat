@@ -158,6 +158,8 @@ public final class ColorUtil {
     static final Pattern MINIMESSAGE_TAG_PATTERN =
             Pattern.compile("</?[a-zA-Z][a-zA-Z0-9_:-]*(?::[^<>\\r\\n]*)?>|<#[0-9a-fA-F]{6}>");
 
+    private static final Pattern UNSAFE_FORMATTING_CHARS = Pattern.compile("[<\\\\&§]");
+
     private static final Pattern GRADIENT_PATTERN =
             Pattern.compile("(?i)<gradient:[^>]+>");
 
@@ -412,6 +414,28 @@ public final class ColorUtil {
         } catch (Exception e) {
             return stripFormattingFallback(message);
         }
+    }
+
+    /**
+     * Strips formatting until a further pass changes nothing.
+     *
+     * <p>A single {@link #stripFormatting(String)} pass can leave new formatting behind,
+     * for example {@code \<red>} becomes {@code <red>} and {@code &&aa} becomes {@code &a}.
+     * Use this for untrusted text that is parsed as formatting again after stripping.
+     *
+     * @param message the raw message string
+     * @return plain-text string that contains nothing a parser reads as formatting
+     */
+    public static @NotNull String stripFormattingFully(@NotNull String message) {
+        String current = message;
+        // A pass that changes the text removes at least one character, so the bound is not expected to be reached
+        for (int i = 0; i <= message.length(); i++) {
+            String next = stripFormatting(current);
+            if (next.equals(current)) return current;
+            current = next;
+        }
+        // Without these characters no tag, escape or legacy code can be formed
+        return UNSAFE_FORMATTING_CHARS.matcher(current).replaceAll("");
     }
 
     /**

@@ -19,6 +19,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.PlayerInventory;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -289,6 +290,26 @@ class BaseChannelChatColorTest {
         assertColor(result, "hello", NamedTextColor.RED);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"\\<red>evil", "\\<bold>evil", "\\\\\\<red>evil", "&&aaevil", "&&&aaaevil",
+            "<<red>red>evil", "&<red>aevil", "<<<red>red>red>evil", "\\&aevil", "&\\<red>aevil"})
+    void strippedTextCannotFormItsOwnFormatting(String input) {
+        when(f.nonchat.getChatColorHook()).thenReturn(null);
+        when(f.player.getInventory()).thenReturn(mock(PlayerInventory.class));
+        for (boolean interactive : List.of(false, true)) {
+            for (String message : List.of(input, input + " [ping]", input + " [item]")) {
+                f.config.set("interactive-placeholders.enabled", interactive);
+                Component result = channel("&f{message}").formatMessage(f.player, message);
+                // Placeholders such as the ping value bring their own color, so check only the typed text
+                var body = glyphs(result).subList(0, plain(result).indexOf("evil") + "evil".length());
+                for (var glyph : body) {
+                    assertEquals(NamedTextColor.WHITE, glyph.style().color(), message + " -> " + plain(result));
+                    assertTrue(glyph.style().decoration(TextDecoration.BOLD) != TextDecoration.State.TRUE);
+                }
+            }
+        }
+    }
+
     private void pattern() {
         f.api.colorizer = (player, component) -> {
             AtomicInteger index = new AtomicInteger();
@@ -297,4 +318,5 @@ class BaseChannelChatColorTest {
                             index.getAndIncrement() % 2 == 0 ? NamedTextColor.RED : NamedTextColor.BLUE)).build());
         };
     }
+
 }

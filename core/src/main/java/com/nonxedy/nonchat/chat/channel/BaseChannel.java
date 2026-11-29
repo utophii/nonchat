@@ -453,6 +453,15 @@ public class BaseChannel implements Channel {
         return "";
     }
 
+    /**
+     * Prepends the trusted format color to the message. For senders without {@code nonchat.color}
+     * the message is stripped fully, because the result is parsed as formatting again.
+     */
+    private static String withInheritedColor(Player player, String message, String inheritedColor) {
+        String body = player.hasPermission("nonchat.color") ? message : ColorUtil.stripFormattingFully(message);
+        return inheritedColor + body;
+    }
+
     private Component processMessageContent(Player player, String message, String inheritedColor) {
         return processMessageContent(player, message, inheritedColor, true);
     }
@@ -480,23 +489,8 @@ public class BaseChannel implements Channel {
                 if (!globalEnabled) {
                     processedMessage = processMessageWithColorPermission(player, message, inheritedColor);
                 } else if (nonchatPlugin.getPlaceholderManager() != null) {
-                    // Always apply inherited color from the format
-                    String messageWithInheritedColor = message;
-                    if (!inheritedColor.isEmpty()) {
-                        messageWithInheritedColor = inheritedColor + message;
-                    }
-
-                    // Handle color permissions - only strip player's own colors, keep format colors
-                    if (!player.hasPermission("nonchat.color")) {
-                        // Strip colors from the player's message content, but preserve the inherited color
-                        if (!inheritedColor.isEmpty() && messageWithInheritedColor.startsWith(inheritedColor)) {
-                            String playerMessagePart = messageWithInheritedColor.substring(inheritedColor.length());
-                            String strippedPlayerPart = ColorUtil.stripFormatting(playerMessagePart);
-                            messageWithInheritedColor = inheritedColor + strippedPlayerPart;
-                        } else {
-                            messageWithInheritedColor = ColorUtil.stripFormatting(messageWithInheritedColor);
-                        }
-                    }
+                    // Keep the format color, strip only the sender's own formatting
+                    String messageWithInheritedColor = withInheritedColor(player, message, inheritedColor);
 
                     // Process interactive placeholders
                     processedMessage = nonchatPlugin.getPlaceholderManager().processMessage(player, messageWithInheritedColor);
@@ -596,23 +590,8 @@ public class BaseChannel implements Channel {
      * Processes message content with color permission check
      */
     private Component processMessageWithColorPermission(Player player, String message, String inheritedColor) {
-        // Always apply inherited color from the format
-        String processedMessage = message;
-        if (!inheritedColor.isEmpty()) {
-            processedMessage = inheritedColor + message;
-        }
-
-        // Handle color permissions - only strip player's own colors, keep format colors
-        if (!player.hasPermission("nonchat.color")) {
-            // Strip colors from the player's message content, but preserve the inherited color
-            if (!inheritedColor.isEmpty() && processedMessage.startsWith(inheritedColor)) {
-                String playerMessagePart = processedMessage.substring(inheritedColor.length());
-                String strippedPlayerPart = ColorUtil.stripFormatting(playerMessagePart);
-                processedMessage = inheritedColor + strippedPlayerPart;
-            } else {
-                processedMessage = ColorUtil.stripFormatting(processedMessage);
-            }
-        }
+        // Keep the format color, strip only the sender's own formatting
+        String processedMessage = withInheritedColor(player, message, inheritedColor);
 
         return LinkDetector.makeLinksClickable(processedMessage, player);
     }
@@ -633,23 +612,8 @@ public class BaseChannel implements Channel {
             return processMessageWithColorPermission(player, message, inheritedColor);
         }
 
-        // Always apply inherited color from the format
-        String processedMessage = message;
-        if (!inheritedColor.isEmpty()) {
-            processedMessage = inheritedColor + message;
-        }
-
-        // Handle color permissions - only strip player's own colors, keep format colors
-        if (!player.hasPermission("nonchat.color")) {
-            // Strip colors from the player's message content, but preserve the inherited color
-            if (!inheritedColor.isEmpty() && processedMessage.startsWith(inheritedColor)) {
-                String playerMessagePart = processedMessage.substring(inheritedColor.length());
-                String strippedPlayerPart = ColorUtil.stripFormatting(playerMessagePart);
-                processedMessage = inheritedColor + strippedPlayerPart;
-            } else {
-                processedMessage = ColorUtil.stripFormatting(processedMessage);
-            }
-        }
+        // Keep the format color, strip only the sender's own formatting
+        String processedMessage = withInheritedColor(player, message, inheritedColor);
 
         return ItemDetector.processItemPlaceholders(player, processedMessage);
     }
@@ -670,23 +634,8 @@ public class BaseChannel implements Channel {
             return processMessageWithColorPermission(player, message, inheritedColor);
         }
 
-        // Always apply inherited color from the format
-        String processedMessage = message;
-        if (!inheritedColor.isEmpty()) {
-            processedMessage = inheritedColor + message;
-        }
-
-        // Handle color permissions - only strip player's own colors, keep format colors
-        if (!player.hasPermission("nonchat.color")) {
-            // Strip colors from the player's message content, but preserve the inherited color
-            if (!inheritedColor.isEmpty() && processedMessage.startsWith(inheritedColor)) {
-                String playerMessagePart = processedMessage.substring(inheritedColor.length());
-                String strippedPlayerPart = ColorUtil.stripFormatting(playerMessagePart);
-                processedMessage = inheritedColor + strippedPlayerPart;
-            } else {
-                processedMessage = ColorUtil.stripFormatting(processedMessage);
-            }
-        }
+        // Keep the format color, strip only the sender's own formatting
+        String processedMessage = withInheritedColor(player, message, inheritedColor);
 
         return PingDetector.processPingPlaceholders(player, processedMessage);
     }
@@ -705,24 +654,8 @@ public class BaseChannel implements Channel {
             pingEnabled = nonchatPlugin.getConfig().getBoolean("interactive-placeholders.ping-enabled", true);
         }
 
-        // Always apply inherited color from the format
-        String processedMessage = message;
-        if (!inheritedColor.isEmpty()) {
-            processedMessage = inheritedColor + message;
-        }
-
-        // Handle color permissions - only strip player's own colors, keep format colors
-        boolean hasColorPermission = player.hasPermission("nonchat.color");
-        if (!hasColorPermission) {
-            // Strip colors from the player's message content, but preserve the inherited color
-            if (!inheritedColor.isEmpty() && processedMessage.startsWith(inheritedColor)) {
-                String playerMessagePart = processedMessage.substring(inheritedColor.length());
-                String strippedPlayerPart = ColorUtil.stripFormatting(playerMessagePart);
-                processedMessage = inheritedColor + strippedPlayerPart;
-            } else {
-                processedMessage = ColorUtil.stripFormatting(processedMessage);
-            }
-        }
+        // Keep the format color, strip only the sender's own formatting
+        String processedMessage = withInheritedColor(player, message, inheritedColor);
 
         // Use ComponentBuilder<?, ?> to avoid TextComponent.Builder.build() return type incompatibility across Adventure versions
         ComponentBuilder<?, ?> builder = Component.text();
