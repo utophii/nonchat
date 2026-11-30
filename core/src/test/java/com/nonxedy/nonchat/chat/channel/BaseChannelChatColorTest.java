@@ -314,19 +314,73 @@ class BaseChannelChatColorTest {
     void parsesTextAroundPingInsteadOfShowingCodes() {
         when(f.nonchat.getChatColorHook()).thenReturn(null);
         f.config.set("interactive-placeholders.enabled", true);
-        Component result = channel("&f{message}").formatMessage(f.player, "&&aaevil [ping] tail");
-        assertEquals("evil 0ms tail", plain(result));
+        // FORMAT has its own colors around {message}, so the tail cannot borrow white from the format root
+        Component result = channel(FORMAT).formatMessage(f.player, "&&aaevil [ping] tail");
+        assertEquals("[L] Sender » evil 0ms tail!", plain(result));
         assertColor(result, "evil", NamedTextColor.WHITE);
         assertColor(result, "0ms", NamedTextColor.GREEN);
         assertColor(result, "tail", NamedTextColor.WHITE);
 
         when(f.player.hasPermission("nonchat.color")).thenReturn(true);
-        result = channel("&f{message}").formatMessage(f.player, "&chello [ping] &athere https://example.com");
-        assertEquals("hello 0ms there https://example.com", plain(result));
+        result = channel(FORMAT).formatMessage(f.player, "&chello [ping] tail &athere https://example.com");
+        assertEquals("[L] Sender » hello 0ms tail there https://example.com!", plain(result));
         assertColor(result, "hello", NamedTextColor.RED);
+        assertColor(result, "tail", NamedTextColor.RED);
         assertColor(result, "there", NamedTextColor.GREEN);
         assertEquals(ClickEvent.openUrl("https://example.com"),
                 glyphs(result).get(plain(result).indexOf("https://example.com")).style().clickEvent());
+    }
+
+    @Test
+    void keepsSenderFormattingAndTagsAcrossPing() {
+        when(f.nonchat.getChatColorHook()).thenReturn(null);
+        when(f.player.hasPermission("nonchat.color")).thenReturn(true);
+        when(f.player.hasPermission("nonchat.format.hover")).thenReturn(true);
+        f.config.set("interactive-placeholders.enabled", true);
+
+        Component result = channel("&7N: &f{message}&6!").formatMessage(f.player, "&c&lhi [ping] yo");
+        assertEquals("N: hi 0ms yo!", plain(result));
+        assertColor(result, "yo", NamedTextColor.RED);
+        int yo = plain(result).indexOf("yo");
+        assertEquals(TextDecoration.State.TRUE, glyphs(result).get(yo).style().decoration(TextDecoration.BOLD));
+
+        result = channel(FORMAT).formatMessage(f.player, "&c<bold>hi [ping] yo</bold>");
+        assertEquals("[L] Sender » hi 0ms yo!", plain(result));
+        yo = plain(result).indexOf("yo");
+        assertEquals(TextDecoration.State.TRUE, glyphs(result).get(yo).style().decoration(TextDecoration.BOLD));
+
+        result = channel(FORMAT).formatMessage(f.player, "&c<hover:show_text:'a [ping] b'>hi</hover>");
+        assertEquals("[L] Sender » hi!", plain(result));
+        assertNotNull(glyphs(result).get(plain(result).indexOf("hi")).style().hoverEvent());
+    }
+
+    @Test
+    void doesNotLinkPartOfUrlContainingPing() {
+        when(f.nonchat.getChatColorHook()).thenReturn(null);
+        when(f.player.hasPermission("nonchat.color")).thenReturn(true);
+        f.config.set("interactive-placeholders.enabled", true);
+        Component result = channel(FORMAT).formatMessage(f.player, "&cgo www.ex[ping].com x");
+        assertEquals("[L] Sender » go www.ex0ms.com x!", plain(result));
+        for (var glyph : glyphs(result)) {
+            assertNull(glyph.style().clickEvent(), plain(result));
+        }
+    }
+
+    @Test
+    void itemAndPingTogetherFollowPingConfig() {
+        when(f.nonchat.getChatColorHook()).thenReturn(null);
+        when(f.player.hasPermission("nonchat.color")).thenReturn(true);
+        when(f.player.getInventory()).thenReturn(mock(PlayerInventory.class));
+        f.config.set("interactive-placeholders.enabled", true);
+        f.config.set("interactive-placeholders.ping-format", "{ping} ping");
+        Component result = channel(FORMAT).formatMessage(f.player, "&a[item] [ping] tail");
+        assertTrue(plain(result).contains(" 0 ping tail"), plain(result));
+        assertColor(result, "0 ping", NamedTextColor.GREEN);
+        assertColor(result, "tail", NamedTextColor.GREEN);
+
+        f.config.set("interactive-placeholders.enabled", false);
+        result = channel(FORMAT).formatMessage(f.player, "&a[item] [ping] tail");
+        assertEquals("[L] Sender » [item] [ping] tail!", plain(result));
     }
 
     private void pattern() {

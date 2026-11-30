@@ -13,7 +13,6 @@ import java.util.regex.Pattern;
 
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
-import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
 
 import com.nonxedy.nonchat.Nonchat;
@@ -25,14 +24,11 @@ import com.nonxedy.nonchat.util.chat.formatting.MentionColoring;
 import com.nonxedy.nonchat.util.core.colors.ColorFormat;
 import com.nonxedy.nonchat.util.core.colors.ColorUtil;
 import com.nonxedy.nonchat.util.items.detection.ItemDetector;
-import com.nonxedy.nonchat.util.items.display.ItemDisplayUtil;
 import com.nonxedy.nonchat.util.special.ping.PingDetector;
 
 import me.clip.placeholderapi.PlaceholderAPI;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.ComponentBuilder;
 import net.kyori.adventure.text.TextReplacementConfig;
-import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 
@@ -641,74 +637,19 @@ public class BaseChannel implements Channel {
     }
 
     /**
-     * Processes both item and ping placeholders with color permission check
+     * Processes both item and ping placeholders with color permission check.
+     * Both placeholders go through the same helpers as messages with only one of them,
+     * so they follow ping-format and the global interactive-placeholders switch.
      */
     private Component processBothPlaceholders(Player player, String message, String inheritedColor) {
-        // Check settings
-        Plugin plugin = Bukkit.getPluginManager().getPlugin("nonchat");
-        boolean itemEnabled = true;
-        boolean pingEnabled = true;
-
-        if (plugin instanceof Nonchat nonchatPlugin) {
-            itemEnabled = nonchatPlugin.getConfig().getBoolean("interactive-placeholders.item-enabled", true);
-            pingEnabled = nonchatPlugin.getConfig().getBoolean("interactive-placeholders.ping-enabled", true);
-        }
-
         // Keep the format color, strip only the sender's own formatting
         String processedMessage = withInheritedColor(player, message, inheritedColor);
 
-        // Use ComponentBuilder<?, ?> to avoid TextComponent.Builder.build() return type incompatibility across Adventure versions
-        ComponentBuilder<?, ?> builder = Component.text();
-
-        // Split by [item] and [ping] and process each part
-        String[] parts = processedMessage.split("(?i)\\[(item|ping)\\]");
-        Pattern pattern = Pattern.compile("(?i)\\[(item|ping)\\]");
-        Matcher matcher = pattern.matcher(processedMessage);
-
-        int partIndex = 0;
-
-        while (matcher.find()) {
-            // Add text before placeholder
-            if (partIndex < parts.length && !parts[partIndex].isEmpty()) {
-                String textPart = parts[partIndex];
-                builder.append(LinkDetector.makeLinksClickable(textPart, player));
-            }
-            partIndex++;
-
-            String placeholder = matcher.group().toLowerCase();
-            if (placeholder.equals("[item]") && itemEnabled) {
-                // Process item using the new bracketed method with client-side localization
-                ItemStack heldItem = player.getInventory().getItemInMainHand();
-                Component itemComponent = ItemDisplayUtil.createBracketedItemComponent(heldItem);
-                builder.append(itemComponent);
-            } else if (placeholder.equals("[ping]") && pingEnabled) {
-                // Process ping
-                int ping = player.getPing();
-                NamedTextColor color;
-                if (ping < 100) {
-                    color = NamedTextColor.GREEN;
-                } else if (ping < 300) {
-                    color = NamedTextColor.GOLD;
-                } else {
-                    color = NamedTextColor.RED;
-                }
-                builder.append(Component.text(ping + "ms").color(color));
-            } else {
-                // If placeholder is disabled, add it as plain text
-                String placeholderText = matcher.group();
-                builder.append(Component.text(placeholderText));
-            }
-        }
-
-        // Add remaining text
-        if (partIndex < parts.length && !parts[partIndex].isEmpty()) {
-            String textPart = parts[partIndex];
-            builder.append(LinkDetector.makeLinksClickable(textPart, player));
-        }
-
-        return builder.build();
+        // Parse once, then swap both placeholders in the parsed component
+        Component parsed = LinkDetector.makeLinksClickable(processedMessage, player);
+        return PingDetector.replacePingPlaceholders(player, ItemDetector.replaceItemPlaceholders(player, parsed));
     }
-    
+
     /**
      * Parses the beforeMessage part and adds hover only to the player name
      * @param beforeMessage The part of the format before {message}
