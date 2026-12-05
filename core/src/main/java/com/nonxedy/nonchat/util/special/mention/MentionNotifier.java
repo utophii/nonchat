@@ -62,16 +62,32 @@ public final class MentionNotifier {
      * @param sender    player who sent the mention
      */
     public void notifyMentioned(Player mentioned, Player sender) {
+        try {
+            showNotification(mentioned, renderNotification(sender));
+        } catch (Exception e) {
+            plugin.logError("Failed to notify " + mentioned.getName() + " about a mention: " + e.getMessage());
+        }
+    }
+
+    /** Resolves notification text through PlaceholderAPI while the sender is local. */
+    public RenderedMention renderNotification(Player sender) {
         MentionNotification notification = notification();
         reportProblems(notification);
         if (!notification.isEnabled()) {
+            return null;
+        }
+        Component subtitle = notification.subtitle() == null || notification.subtitle().isEmpty()
+                ? Component.empty() : render(notification.subtitle(), sender);
+        return new RenderedMention(config.getMentionMessage(), render(notification.content(), sender), subtitle);
+    }
+
+    public void showNotification(Player mentioned, RenderedMention rendered) {
+        if (rendered == null) {
             return;
         }
-
-        try {
-            dispatch(mentioned, sender, notification);
-        } catch (Exception e) {
-            plugin.logError("Failed to notify " + mentioned.getName() + " about a mention: " + e.getMessage());
+        MentionNotification notification = MentionNotification.parse(rendered.format());
+        if (notification.isEnabled()) {
+            dispatch(mentioned, notification, rendered.content(), rendered.subtitle());
         }
     }
 
@@ -113,20 +129,16 @@ public final class MentionNotifier {
         return parsed.notification();
     }
 
-    private void dispatch(Player mentioned, Player sender, MentionNotification notification) {
-        Component content = render(notification.content(), sender);
+    private void dispatch(Player mentioned, MentionNotification notification, Component content, Component subtitle) {
         switch (notification.type()) {
             case MESSAGE -> MessageUtil.send(mentioned, content);
             case ACTIONBAR -> mentioned.sendActionBar(content);
-            case TITLE -> showTitle(mentioned, sender, content, notification);
+            case TITLE -> showTitle(mentioned, content, subtitle, notification);
             case BOSSBAR -> showBossBar(mentioned, content, notification);
         }
     }
 
-    private void showTitle(Player mentioned, Player sender, Component content, MentionNotification notification) {
-        Component subtitle = notification.subtitle() == null || notification.subtitle().isEmpty()
-                ? Component.empty()
-                : render(notification.subtitle(), sender);
+    private void showTitle(Player mentioned, Component content, Component subtitle, MentionNotification notification) {
         MentionNotification.TitleSettings times = notification.title();
         mentioned.showTitle(Title.title(content, subtitle, times.fadeIn(), times.stay(), times.fadeOut()));
     }
@@ -211,4 +223,7 @@ public final class MentionNotifier {
 
     /** A config value together with the notification parsed from it. */
     private record Cached(String raw, MentionNotification notification) {}
+
+    /** Display settings and components already rendered with the sender's PAPI context. */
+    public record RenderedMention(String format, Component content, Component subtitle) {}
 }

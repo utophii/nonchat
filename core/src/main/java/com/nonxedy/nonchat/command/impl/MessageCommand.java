@@ -69,14 +69,20 @@ public class MessageCommand implements CommandExecutor, TabCompleter {
         }
 
         // Get target player and verify they are online
-        Player target = Bukkit.getPlayer(args[0]);
+        String message = String.join(" ", Arrays.copyOfRange(args, 1, args.length));
+        boolean remoteEnabled = plugin.getCrossServerService() != null
+                && plugin.getCrossServerService().isPrivateEnabled();
+        Player target = remoteEnabled ? Bukkit.getPlayerExact(args[0]) : Bukkit.getPlayer(args[0]);
         if (target == null) {
+            if (remoteEnabled) {
+                plugin.getCrossServerService().sendPrivate(sender, args[0], null, message, false);
+                return true;
+            }
             MessageUtil.send(sender, ColorUtil.parseComponentCached(messages.getString("player-not-found")));
             return true;
         }
 
         // Combine all remaining arguments into the message
-        String message = String.join(" ", Arrays.copyOfRange(args, 1, args.length));
         messageManager.sendPrivateMessage(sender, target, message, false);
         return true;
     }

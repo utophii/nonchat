@@ -142,6 +142,20 @@ public class SpyCommand implements CommandExecutor, TabCompleter {
         return spyPlayers.contains(player.getUniqueId());
     }
 
+    public void onRemotePrivateMessage(Player localParticipant, UUID senderId, String senderName,
+                                       UUID receiverId, String receiverName, Component message) {
+        String format = pluginConfig.getSpyFormat().replace("{sender}", senderName)
+                .replace("{target}", receiverName).replace("{message}", "<nonchat_message>");
+        Component formatted = ColorUtil.parseComponent(format, Placeholder.unparsed("nonchat_message",
+                PlainTextComponentSerializer.plainText().serialize(message)));
+        for (Player spy : getSpyPlayers()) {
+            if (!spy.getUniqueId().equals(senderId) && !spy.getUniqueId().equals(receiverId)
+                    && (spy.hasPermission("nonchat.spy.all") || pluginConfig.canPrivateMessage(spy, localParticipant))) {
+                MessageUtil.send(spy, formatted);
+            }
+        }
+    }
+
     /**
      * Gets the online players with spy mode enabled
      *

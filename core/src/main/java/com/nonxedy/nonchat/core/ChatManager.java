@@ -1,8 +1,10 @@
 package com.nonxedy.nonchat.core;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -33,6 +35,7 @@ import com.nonxedy.nonchat.util.core.colors.ColorUtil;
 import com.nonxedy.nonchat.util.core.messages.MessageUtil;
 import com.nonxedy.nonchat.util.chat.MentionPatterns;
 import com.nonxedy.nonchat.util.special.mention.MentionNotifier;
+import com.nonxedy.nonchat.util.special.mention.MentionNotifier.RenderedMention;
 
 import me.clip.placeholderapi.PlaceholderAPI;
 import net.kyori.adventure.text.Component;
@@ -152,6 +155,7 @@ public class ChatManager {
         String processedMessage;
         Set<Player> recipients;
         boolean messageDelivered;
+        boolean crossServerAllowed;
 
         ChatProcessingContext(Player player, String messageContent) {
             this.player = player;
@@ -287,6 +291,7 @@ public class ChatManager {
         context.recipients = new LinkedHashSet<>(event.getRecipients());
         context.recipients.removeIf(recipient -> recipient == null || !recipient.isOnline());
         context.processedMessage = event.getMessage();
+        context.crossServerAllowed = event.isCrossServerAllowed();
         context.finalMessage = (config.isMentionsEnabled() && config.isMentionColoringEnabled())
                 ? processMentionColoring(context.processedMessage)
                 : context.processedMessage;
@@ -318,8 +323,12 @@ public class ChatManager {
         context.messageDelivered = broadcastMessage(player, formattedMessage, channel, processedMessage,
                 context.recipients);
 
+        boolean relayed = context.crossServerAllowed && plugin.getCrossServerService() != null
+                && plugin.getCrossServerService().relayChannel(player, channel, formattedMessage,
+                        processedMessage, context.messageDelivered);
+
         // Notify if message wasn't delivered
-        if (config.isUndeliveredMessageNotificationEnabled() && !context.messageDelivered) {
+        if (config.isUndeliveredMessageNotificationEnabled() && !context.messageDelivered && !relayed) {
             MessageUtil.send(player, ColorUtil.parseComponentCached(messages.getString("message-not-delivered")));
         }
     }
@@ -550,6 +559,42 @@ public class ChatManager {
                         config.getMentionSoundVolume(), config.getMentionSoundPitch());
             } catch (Exception e) {
                 plugin.logError("Error playing mention sound: " + e.getMessage());
+            }
+        }
+    }
+
+    public RenderedMention renderRemoteMention(Player sender, String text) {
+        if (!config.isMentionsEnabled() || !getMentionMatcher(ColorUtil.stripFormatting(text)).find()) {
+            return null;
+        }
+        try {
+            return mentionNotifier.renderNotification(sender);
+        } catch (Exception ex) {
+            plugin.logError("Could not render remote mention: " + ex.getMessage());
+            return null;
+        }
+    }
+
+    public void notifyRemoteMentions(RenderedMention notification, String text, Channel channel, Set<Player> recipients) {
+        if (!config.isMentionsEnabled()) {
+            return;
+        }
+        Set<String> names = new HashSet<>();
+        Matcher matcher = getMentionMatcher(ColorUtil.stripFormatting(text));
+        while (matcher.find()) {
+            names.add(matcher.group(1).toLowerCase(Locale.ROOT));
+        }
+        for (Player recipient : recipients) {
+            if (channel.canReceive(recipient) && names.contains(recipient.getName().toLowerCase(Locale.ROOT))) {
+                try {
+                    mentionNotifier.showNotification(recipient, notification);
+                    if (config.isMentionSoundEnabled()) {
+                        recipient.playSound(recipient.getLocation(), config.getMentionSound(),
+                                config.getMentionSoundVolume(), config.getMentionSoundPitch());
+                    }
+                } catch (Exception ex) {
+                    plugin.logError("Could not notify remote mention: " + ex.getMessage());
+                }
             }
         }
     }

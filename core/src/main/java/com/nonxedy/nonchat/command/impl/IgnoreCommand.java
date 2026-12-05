@@ -84,44 +84,60 @@ public class IgnoreCommand implements CommandExecutor, TabCompleter {
         }
 
         // Find target player
-        Player target = Bukkit.getPlayer(args[0]);
+        Player target = plugin.getCrossServerService() == null
+                ? Bukkit.getPlayer(args[0]) : Bukkit.getPlayerExact(args[0]);
         if (target == null) {
+            if (plugin.getCrossServerService() != null) {
+                plugin.getCrossServerService().findPlayer(args[0], remote -> {
+                    if (!player.isOnline()) {
+                        return;
+                    }
+                    if (remote == null) {
+                        MessageUtil.send(player, ColorUtil.parseComponentCached(messages.getString("player-not-found")));
+                    } else {
+                        toggleIgnore(player, remote.id(), remote.name());
+                    }
+                });
+                return true;
+            }
             MessageUtil.send(sender, ColorUtil.parseComponentCached(messages.getString("player-not-found")));
             plugin.logError("Target player not found");
             return true;
         }
 
-        // Prevent ignoring yourself
-        if (target.equals(player)) {
-            MessageUtil.send(sender, ColorUtil.parseComponentCached(messages.getString("cannot-ignore-self")));
+        toggleIgnore(player, target.getUniqueId(), target.getName());
+        return true;
+    }
+
+    private synchronized void toggleIgnore(Player player, UUID targetUUID, String targetName) {
+        if (targetUUID.equals(player.getUniqueId())) {
+            MessageUtil.send(player, ColorUtil.parseComponentCached(messages.getString("cannot-ignore-self")));
             plugin.logError("Player tried to ignore themselves");
-            return true;
+            return;
         }
 
         // Get the set of ignored players for this player
         Set<UUID> ignored = ignoredPlayers.computeIfAbsent(player.getUniqueId(), k -> new HashSet<>());
 
         // Toggle ignore status
-        UUID targetUUID = target.getUniqueId();
         if (ignored.contains(targetUUID)) {
             // Remove from ignore list
             ignored.remove(targetUUID);
-            MessageUtil.send(sender, ColorUtil.parseComponent(messages.getString("unignored-player")
-                    .replace("{player}", target.getName())));
-            plugin.logResponse("Player unignored: " + target.getName());
+            MessageUtil.send(player, ColorUtil.parseComponent(messages.getString("unignored-player")
+                    .replace("{player}", targetName)));
+            plugin.logResponse("Player unignored: " + targetName);
         } else {
             // Add to ignore list
             ignored.add(targetUUID);
-            MessageUtil.send(sender, ColorUtil.parseComponent(messages.getString("ignored-player")
-                    .replace("{player}", target.getName())));
-            plugin.logResponse("Player ignored: " + target.getName());
+            MessageUtil.send(player, ColorUtil.parseComponent(messages.getString("ignored-player")
+                    .replace("{player}", targetName)));
+            plugin.logResponse("Player ignored: " + targetName);
         }
         if (ignored.isEmpty()) {
             ignoredPlayers.remove(player.getUniqueId());
         }
         saveIgnoreLists();
 
-        return true;
     }
 
     /**
@@ -147,8 +163,12 @@ public class IgnoreCommand implements CommandExecutor, TabCompleter {
      * @return true if sender is ignoring target
      */
     public synchronized boolean isIgnoring(Player sender, Player target) {
+        return isIgnoring(sender, target.getUniqueId());
+    }
+
+    public synchronized boolean isIgnoring(Player sender, UUID targetId) {
         Set<UUID> ignored = ignoredPlayers.get(sender.getUniqueId());
-        return ignored != null && ignored.contains(target.getUniqueId());
+        return ignored != null && ignored.contains(targetId);
     }
 
     /**

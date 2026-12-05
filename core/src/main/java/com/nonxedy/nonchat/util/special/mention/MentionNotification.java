@@ -26,8 +26,8 @@ import net.kyori.adventure.bossbar.BossBar;
  * <p>Options for a single type can be appended with a {@code |} separator:</p>
  *
  * <pre>
- * title:&amp;#84FFB8You were mentioned!|subtitle:&amp;#ffffffby {player}|fadein:10|stay:70|fadeout:20
- * bossbar:&amp;#84FFB8{player} mentioned you|color:pink|overlay:progress|progress:1.0|duration:5
+ * title:&amp;#84FFB8You were mentioned!|subtitle:&amp;#ffffffby %player_name%|fadein:10|stay:70|fadeout:20
+ * bossbar:&amp;#84FFB8%player_name% mentioned you|color:pink|overlay:progress|progress:1.0|duration:5
  * </pre>
  *
  * <p>Parsing never throws. Broken option values are reported through

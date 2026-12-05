@@ -30,6 +30,7 @@ public class MessageManager {
     private final PluginMessages messages;
     private final SpyCommand spyCommand;
     private final Map<UUID, UUID> lastMessageSender = new ConcurrentHashMap<>();
+    private final Map<UUID, String> replyNames = new ConcurrentHashMap<>();
     private volatile IgnoreCommand ignoreCommand;
     private volatile MsgToggleCommand msgToggleCommand;
     private final SanctionsManager sanctionsManager;
@@ -57,7 +58,12 @@ public class MessageManager {
             return;
         }
 
-        lastMessageSender.put(player.getUniqueId(), target.getUniqueId());
+        setReplyTarget(player, target.getUniqueId(), target.getName());
+    }
+
+    public void setReplyTarget(Player player, UUID targetId, String targetName) {
+        lastMessageSender.put(player.getUniqueId(), targetId);
+        replyNames.put(player.getUniqueId(), targetName);
     }
 
     /**
@@ -192,6 +198,12 @@ public class MessageManager {
 
         Player receiver = Bukkit.getPlayer(lastSenderUUID);
         if (receiver == null || !receiver.isOnline()) {
+            String name = replyNames.get(sender.getUniqueId());
+            if (name != null && plugin.getCrossServerService() != null
+                    && plugin.getCrossServerService().isPrivateEnabled()) {
+                plugin.getCrossServerService().sendPrivate(sender, name, lastSenderUUID, message, true);
+                return;
+            }
             MessageUtil.send(sender, ColorUtil.parseComponentCached(messages.getString("player-offline")));
             return;
         }
@@ -217,6 +229,7 @@ public class MessageManager {
 
     public void clearLastMessageSender(Player player) {
         lastMessageSender.remove(player.getUniqueId());
+        replyNames.remove(player.getUniqueId());
     }
 
     /**
@@ -228,7 +241,7 @@ public class MessageManager {
         return !sanctionsManager.process(player, message);
     }
 
-    private void playPrivateMessageSound(Player receiver) {
+    public void playPrivateMessageSound(Player receiver) {
         if (!config.isPrivateMessageSoundEnabled()) {
             return;
         }

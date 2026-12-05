@@ -44,6 +44,7 @@ public final class NonchatChannelMessageEvent extends Event implements Cancellab
     private final Set<Player> recipients;
     private String message;
     private boolean cancelled;
+    private boolean crossServerAllowed = true;
 
     /**
      * Creates a new channel-message event.
@@ -112,6 +113,14 @@ public final class NonchatChannelMessageEvent extends Event implements Cancellab
     @NotNull
     public Set<Player> getRecipients() {
         return recipients;
+    }
+
+    public boolean isCrossServerAllowed() {
+        return crossServerAllowed;
+    }
+
+    public void setCrossServerAllowed(boolean allowed) {
+        this.crossServerAllowed = allowed;
     }
 
     @Override

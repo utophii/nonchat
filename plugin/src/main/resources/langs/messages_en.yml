@@ -21,6 +21,8 @@ player-not-found: "&#ff0000Player not found."
 command-disabled: "&#ff0000This command is disabled."
 caps-filter: "&#ff0000Too many capital letters! Maximum allowed: {percentage}%"
 message-not-delivered: "&#ff0000No one saw your message."
+cross-server-unconfirmed: "&#ff0000Cross-server delivery could not be confirmed."
+cross-server-pending: "&#ff0000Please wait for your previous cross-server message."
 
 # Reload.
 reloading: "&#FFAFFBReloading..."

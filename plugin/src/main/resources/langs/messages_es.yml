@@ -23,6 +23,8 @@ player-not-found: "&#ff0000Jugador no encontrado."
 command-disabled: "&#ff0000Este comando está deshabilitado."
 caps-filter: "&#ff0000¡Demasiadas letras mayúsculas! Máximo permitido: {percentage}%"
 message-not-delivered: "&#ff0000Nadie vio tu mensaje."
+cross-server-unconfirmed: "&#ff0000No se pudo confirmar la entrega entre servidores."
+cross-server-pending: "&#ff0000Espera a que se envíe tu mensaje anterior entre servidores."
 
 # Recargar.
 reloading: "&#FFAFFBRecargando..."

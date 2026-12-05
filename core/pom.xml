@@ -45,6 +45,12 @@
       <version>${adventure.version}</version>
       <scope>provided</scope>
     </dependency>
+    <dependency>
+      <groupId>net.kyori</groupId>
+      <artifactId>adventure-text-serializer-gson</artifactId>
+      <version>${adventure.version}</version>
+      <scope>provided</scope>
+    </dependency>
 
     <dependency>
       <groupId>net.luckperms</groupId>

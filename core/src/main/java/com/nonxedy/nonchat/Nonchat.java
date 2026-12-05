@@ -32,6 +32,7 @@ import com.nonxedy.nonchat.listener.MentionTabCompleteListener;
 import com.nonxedy.nonchat.listener.PlayerCleanupListener;
 import com.nonxedy.nonchat.moderation.SanctionsManager;
 import com.nonxedy.nonchat.moderation.StrikeStorage;
+import com.nonxedy.nonchat.network.CrossServerService;
 import com.nonxedy.nonchat.placeholders.NonchatExpansion;
 import com.nonxedy.nonchat.service.ChatService;
 import com.nonxedy.nonchat.service.CommandService;
@@ -64,6 +65,7 @@ public class Nonchat extends JavaPlugin {
     private DeathMessageService deathMessageService;
     private ChatManager chatManager;
     private MessageManager messageManager;
+    private CrossServerService crossServerService;
     private SanctionsManager sanctionsManager;
     private SqlPlayerDatabase database;
     private BroadcastManager broadcastManager;
@@ -111,6 +113,7 @@ public class Nonchat extends JavaPlugin {
             registerPlaceholders();
             registerListeners();
             setupIntegrations();
+            reloadCrossServer();
             metrics.ready();
             
             MessageUtil.send(Bukkit.getConsoleSender(), ColorUtil.parseComponentCached("§d[nonchat] §aplugin enabled"));
@@ -382,6 +385,10 @@ public class Nonchat extends JavaPlugin {
     @Override
     public void onDisable() {
         try {
+            if (crossServerService != null) {
+                crossServerService.close();
+                crossServerService = null;
+            }
             if (chatColorHook != null) {
                 chatColorHook.close();
             }
@@ -532,6 +539,7 @@ public class Nonchat extends JavaPlugin {
             if (chatManager != null) {
                 chatManager.reloadChannels();
             }
+            reloadCrossServer();
 
             // Reload interactive placeholders
             reloadInteractivePlaceholders();
@@ -733,6 +741,20 @@ public class Nonchat extends JavaPlugin {
         } else {
             getLogger().warning("Death message service is not initialized");
             throw new RuntimeException("Death message service is not initialized");
+        }
+    }
+
+    public CrossServerService getCrossServerService() {
+        return crossServerService;
+    }
+
+    private void reloadCrossServer() {
+        if (crossServerService != null) {
+            crossServerService.close();
+            crossServerService = null;
+        }
+        if (configService.getConfig().getBoolean("cross-server.enabled", false)) {
+            crossServerService = new CrossServerService(this);
         }
     }
 }

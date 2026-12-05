@@ -28,6 +28,15 @@ storage:
   username: nonchat
   password: ""
 
+# Live messaging between backend servers on one Velocity or BungeeCord proxy.
+# Install nonchat on each backend. No proxy plugin is required.
+# Velocity needs advanced.bungee-plugin-message-channel = true.
+cross-server:
+  enabled: false
+  private-messages: true
+  # Maximum wait for a remote lookup or delivery confirmation, from 1 to 15 seconds.
+  timeout-seconds: 5
+
 # Enable/disable debug mode for detailed console logs.
 debug: false
 
@@ -204,9 +213,9 @@ mentions:
   # this value is empty.
   #
   # Options are appended to the text with a "|" separator:
-  #   title:&#84FFB8You were mentioned!|subtitle:&#ffffffby {player}|fadein:10|stay:70|fadeout:20
-  #   bossbar:&#84FFB8{player} mentioned you|color:pink|overlay:progress|progress:1.0|duration:5
-  #   actionbar:&#84FFB8{player} mentioned you!
+  #   title:&#84FFB8You were mentioned!|subtitle:&#ffffffby %player_name%|fadein:10|stay:70|fadeout:20
+  #   bossbar:&#84FFB8%player_name% mentioned you|color:pink|overlay:progress|progress:1.0|duration:5
+  #   actionbar:&#84FFB8%player_name% mentioned you!
   # Title options: subtitle, fadein, stay and fadeout (all in ticks).
   # Boss bar options: color (pink, blue, red, green, yellow, purple, white),
   #   overlay (progress, notched_6, notched_10, notched_12, notched_20),
@@ -222,6 +231,7 @@ mentions:
 #
 # Channel Options:
 #   enabled: (true/false) - Enable or disable the channel.
+#   cross-server: (true/false) - Relay this channel through the proxy. Requires radius: -1.
 #   display-name: ("Name") - Name shown in messages.
 #   format: ("text {placeholders}") - Message format (must include {message}).
 #   radius: (number, 'world', list of worlds, or map) - Chat radius in blocks. -1 for global, 'world' or list/map of worlds for world-only/multi-world.
@@ -241,6 +251,7 @@ channels:
   global:
     # Enable/disable the channel.
     enabled: true
+    cross-server: false
     # Display name for the channel.
     display-name: "Global"
     # The chat format. Use {message} for the message content.
@@ -277,6 +288,7 @@ channels:
   
   staff:
     enabled: true
+    cross-server: false
     display-name: "Staff"
     format: "§7(§bSC§7)§r %luckperms_prefix% §f%player_name%§r %luckperms_suffix%§7: §f{message}"
     radius: -1

@@ -15,6 +15,7 @@
 
 - 🎨 **Custom Chat Formats** - Fully customizable chat messages with HEX color support
 - 💬 **Private Messaging** - Enhanced private chat system with spy functionality
+- 🌐 **Cross-server Chat** - Share selected channels and private messages through Velocity or BungeeCord
 - 🔔 **Player Pings** - Mention players in chat with customizable sounds and highlights
 - 💭 **Chat Bubbles** - Display messages above players' heads
 - 📢 **Auto Broadcasting** - Schedule automatic server announcements

@@ -2,6 +2,7 @@ package com.nonxedy.nonchat.util.chat.formatting;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
 
 import org.bukkit.Bukkit;
@@ -18,6 +19,41 @@ import net.kyori.adventure.text.event.HoverEvent;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 
 public class PrivateMessageUtil {
+
+    // Formats a remote PM with placeholders evaluated for the local participant.
+    public static Component createRemoteMessage(PluginConfig config, Player local, String senderName,
+                                               String receiverName, Component body, boolean incoming) {
+        String format = incoming ? config.getPrivateChatReceiverFormat() : config.getPrivateChatSenderFormat();
+        Component result = ColorUtil.parseComponent(remotePlaceholders(format, local, senderName, receiverName)
+                        .replace("{message}", "<nonchat_message>"),
+                Placeholder.component("nonchat_message", body));
+        boolean hover = incoming ? config.isPrivateChatReceiverHoverEnabled() : config.isPrivateChatSenderHoverEnabled();
+        if (hover) {
+            List<String> lines = incoming ? config.getPrivateChatReceiverHover() : config.getPrivateChatSenderHover();
+            List<Component> components = lines.stream()
+                    .map(line -> ColorUtil.parseComponent(remotePlaceholders(line, local, senderName, receiverName)))
+                    .toList();
+            if (!components.isEmpty()) {
+                result = result.hoverEvent(Component.join(JoinConfiguration.newlines(), components));
+            }
+        }
+        if (config.isPrivateChatClickActionsEnabled()) {
+            String command = incoming ? config.getPrivateChatReceiverReplyCommand() : config.getPrivateChatSenderReplyCommand();
+            result = result.clickEvent(ClickEvent.suggestCommand(command
+                    .replace("{sender}", senderName).replace("{receiver}", receiverName)));
+        }
+        return result;
+    }
+
+    private static String remotePlaceholders(String text, Player local, String senderName, String receiverName) {
+        if (local != null && Bukkit.getPluginManager().getPlugin("PlaceholderAPI") != null) {
+            try {
+                text = PlaceholderAPI.setPlaceholders(local, text);
+            } catch (Exception ignored) {}
+        }
+        return text.replace("{sender}", senderName).replace("{receiver}", receiverName)
+                .replace("{time}", LocalDateTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss")));
+    }
 
     public static Component createSenderMessage(
             PluginConfig config, Player sender, Player target, String message) {
@@ -124,7 +160,7 @@ public class PrivateMessageUtil {
         String currentTime = LocalDateTime.now()
                 .format(DateTimeFormatter.ofPattern("HH:mm:ss"));
 
-        List<Component> components = new java.util.ArrayList<>();
+        List<Component> components = new ArrayList<>();
 
         for (int i = 0; i < hoverLines.size(); i++) {
             String line = hoverLines.get(i);
