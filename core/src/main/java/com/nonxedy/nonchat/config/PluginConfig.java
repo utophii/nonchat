@@ -18,6 +18,7 @@ import org.bukkit.configuration.file.YamlConfiguration;
 import org.jetbrains.annotations.NotNull;
 
 import com.nonxedy.nonchat.Nonchat;
+import com.nonxedy.nonchat.platform.Platforms;
 import com.nonxedy.nonchat.util.chat.MentionPatterns;
 import com.nonxedy.nonchat.util.chat.formatting.ChatTypeUtil;
 import com.nonxedy.nonchat.util.chat.formatting.HoverTextUtil;
@@ -1187,7 +1188,7 @@ public class PluginConfig {
         FileConfiguration savesConfig = YamlConfiguration.loadConfiguration(savesFile);
 
         String currentVersion = savesConfig.getString("version");
-        String pluginVersion = plugin.getPluginMeta().getVersion();
+        String pluginVersion = Platforms.current().pluginVersion(plugin);
 
         if (!pluginVersion.equals(currentVersion)) {
             Bukkit.getLogger().log(Level.INFO, "[nonchat] Plugin version changed from {0} to {1}",

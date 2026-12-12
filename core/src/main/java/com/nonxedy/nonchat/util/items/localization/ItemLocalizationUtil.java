@@ -7,6 +7,7 @@ import org.bukkit.Material;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.inventory.ItemStack;
 
+import com.nonxedy.nonchat.platform.Platforms;
 import com.nonxedy.nonchat.util.core.debugging.Debugger;
 
 import net.kyori.adventure.text.Component;
@@ -17,7 +18,7 @@ import net.kyori.adventure.translation.Translator;
 
 /**
  * Utility class for localizing item and enchantment names using Minecraft's translation system
- * Uses Paper's GlobalTranslator API for server-side translation
+ * Uses Adventure's GlobalTranslator API for server-side translation
  */
 public class ItemLocalizationUtil {
     
@@ -83,7 +84,7 @@ public class ItemLocalizationUtil {
     
     /**
      * Creates a translatable component for an item with specific locale
-     * Uses Paper's GlobalTranslator for server-side translation
+     * Uses Adventure's GlobalTranslator for server-side translation
      * @param item The item to create component for
      * @param locale The locale to use for translation (e.g., "ru_ru"), or null for default
      * @return Translatable component or translated text
@@ -95,7 +96,7 @@ public class ItemLocalizationUtil {
         
         // Check if item has custom display name - use that instead of translating
         if (item.hasItemMeta() && item.getItemMeta().hasDisplayName()) {
-            return item.getItemMeta().displayName();
+            return Platforms.current().displayName(item.getItemMeta());
         }
         
         // Get the translation key for this item
@@ -129,7 +130,7 @@ public class ItemLocalizationUtil {
     
     /**
      * Gets the translated item name as a plain string
-     * Uses Paper's GlobalTranslator for server-side translation
+     * Uses Adventure's GlobalTranslator for server-side translation
      * @param item The item to translate
      * @param locale The locale to translate to (e.g., "ru_ru")
      * @return Translated item name as string
@@ -142,7 +143,7 @@ public class ItemLocalizationUtil {
         // Check if item has custom display name
         if (item.hasItemMeta() && item.getItemMeta().hasDisplayName()) {
             return PlainTextComponentSerializer.plainText()
-                    .serialize(item.getItemMeta().displayName());
+                    .serialize(Platforms.current().displayName(item.getItemMeta()));
         }
         
         // Get the translation key for this item

@@ -103,7 +103,7 @@ public class RollCommand implements CommandExecutor, TabCompleter {
             // Insert the rolled number (no placeholder parsing on user-controlled parts)
             format = format.replace("{number}", String.valueOf(rolledNumber));
 
-            sender.getServer().broadcast(ColorUtil.parseComponent(format));
+            MessageUtil.broadcast(ColorUtil.parseComponent(format));
             plugin.logResponse("Player " + sender.getName() + " used roll command");
             return true;
 

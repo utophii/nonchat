@@ -5,6 +5,7 @@ import org.jetbrains.annotations.NotNull;
 
 import com.nonxedy.nonchat.Nonchat;
 import com.nonxedy.nonchat.api.Channel;
+import com.nonxedy.nonchat.platform.Platforms;
 import com.nonxedy.nonchat.util.core.colors.ColorUtil;
 
 import me.clip.placeholderapi.expansion.PlaceholderExpansion;
@@ -28,7 +29,7 @@ public class NonchatExpansion extends PlaceholderExpansion {
      */
     @Override
     public @NotNull String getAuthor() {
-        return "nonxedy";
+        return "utophii";
     }
 
     /**
@@ -46,7 +47,7 @@ public class NonchatExpansion extends PlaceholderExpansion {
      */
     @Override
     public @NotNull String getVersion() {
-        return plugin.getPluginMeta().getVersion();
+        return Platforms.current().pluginVersion(plugin);
     }
 
     /**

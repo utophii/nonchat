@@ -1,19 +1,17 @@
-package com.nonxedy.nonchat.adapter.v26_2_R1;
+package com.nonxedy.nonchat.platform.paper;
 
+import com.nonxedy.nonchat.api.IMessageHandler;
+import io.papermc.paper.event.player.AsyncChatEvent;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 
-import com.nonxedy.nonchat.api.IMessageHandler;
-
-import io.papermc.paper.event.player.AsyncChatEvent;
-import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
-
-public final class ChatListener262 implements Listener {
+public final class PaperChatListener implements Listener {
     private static final PlainTextComponentSerializer PLAIN_TEXT = PlainTextComponentSerializer.plainText();
     private final IMessageHandler handler;
 
-    public ChatListener262(IMessageHandler handler) {
+    public PaperChatListener(IMessageHandler handler) {
         this.handler = handler;
     }
 

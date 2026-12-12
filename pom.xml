@@ -20,7 +20,10 @@
     <module>v26_1_R1</module>
     <module>v26_2_R1</module>
     <module>v26_3_R1</module>
+    <module>platform-spigot</module>
     <module>plugin</module>
+    <module>plugin-spigot</module>
+    <module>spigot-compat-check</module>
   </modules>
 
   <properties>
@@ -29,6 +32,9 @@
     <revision>1.6.7</revision>
     <!-- Shared library versions -->
     <adventure.version>5.0.1</adventure.version>
+    <spigot.version>1.21.11-R0.1-SNAPSHOT</spigot.version>
+    <mariadb.version>4.0.0</mariadb.version>
+    <mockito.version>5.23.0</mockito.version>
     <luckperms.version>5.5</luckperms.version>
     <placeholderapi.version>2.12.2</placeholderapi.version>
     <vault.version>1.7.1</vault.version>
@@ -41,6 +47,11 @@
   </properties>
 
   <repositories>
+    <repository>
+      <id>spigot</id>
+      <url>https://hub.spigotmc.org/nexus/content/repositories/snapshots/</url>
+      <releases><enabled>false</enabled></releases>
+    </repository>
     <repository>
       <id>papermc-repo</id>
       <url>https://repo.papermc.io/repository/maven-public/</url>
@@ -87,6 +98,12 @@
       </dependency>
 
       <!-- External — provided (server has them) -->
+      <dependency>
+        <groupId>org.spigotmc</groupId>
+        <artifactId>spigot-api</artifactId>
+        <version>${spigot.version}</version>
+        <scope>provided</scope>
+      </dependency>
       <dependency>
         <groupId>net.luckperms</groupId>
         <artifactId>api</artifactId>

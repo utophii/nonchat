@@ -23,6 +23,7 @@ import com.nonxedy.nonchat.config.PluginConfig;
 import com.nonxedy.nonchat.util.AsyncConfigSaver;
 import com.nonxedy.nonchat.util.chat.formatting.HoverTextUtil;
 import com.nonxedy.nonchat.util.core.colors.ColorUtil;
+import com.nonxedy.nonchat.util.core.messages.MessageUtil;
 
 /**
  * Manages all chat channels in the nonchat plugin.
@@ -757,7 +758,7 @@ public class ChannelManager {
 
             // Send switch message if configured
             if (channel.hasSwitchMessage()) {
-                player.sendMessage(ColorUtil.parseConfigComponent(channel.getSwitchMessage()));
+                MessageUtil.send(player, ColorUtil.parseConfigComponent(channel.getSwitchMessage()));
             }
 
             return true;

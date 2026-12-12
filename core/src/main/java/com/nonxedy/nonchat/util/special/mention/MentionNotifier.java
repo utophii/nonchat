@@ -11,13 +11,13 @@ import org.bukkit.scheduler.BukkitTask;
 
 import com.nonxedy.nonchat.Nonchat;
 import com.nonxedy.nonchat.config.PluginConfig;
+import com.nonxedy.nonchat.platform.MentionBossBar;
+import com.nonxedy.nonchat.platform.Platforms;
 import com.nonxedy.nonchat.util.core.colors.ColorUtil;
 import com.nonxedy.nonchat.util.core.messages.MessageUtil;
 
 import me.clip.placeholderapi.PlaceholderAPI;
-import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.title.Title;
 
 /**
  * Notifies players that somebody mentioned them in chat.
@@ -38,7 +38,7 @@ public final class MentionNotifier {
 
     private final Nonchat plugin;
     private final PluginConfig config;
-    private final Map<UUID, BossBar> visibleBars = new ConcurrentHashMap<>();
+    private final Map<UUID, MentionBossBar> visibleBars = new ConcurrentHashMap<>();
     private final Map<UUID, BukkitTask> hideTasks = new ConcurrentHashMap<>();
     private final Set<String> reportedProblems = ConcurrentHashMap.newKeySet();
     // Last parsed config value, so one message mentioning many players parses it once
@@ -110,6 +110,7 @@ public final class MentionNotifier {
             }
         });
         hideTasks.clear();
+        visibleBars.values().forEach(MentionBossBar::hide);
         visibleBars.clear();
     }
 
@@ -132,7 +133,7 @@ public final class MentionNotifier {
     private void dispatch(Player mentioned, MentionNotification notification, Component content, Component subtitle) {
         switch (notification.type()) {
             case MESSAGE -> MessageUtil.send(mentioned, content);
-            case ACTIONBAR -> mentioned.sendActionBar(content);
+            case ACTIONBAR -> Platforms.current().sendActionBar(mentioned, content);
             case TITLE -> showTitle(mentioned, content, subtitle, notification);
             case BOSSBAR -> showBossBar(mentioned, content, notification);
         }
@@ -140,17 +141,17 @@ public final class MentionNotifier {
 
     private void showTitle(Player mentioned, Component content, Component subtitle, MentionNotification notification) {
         MentionNotification.TitleSettings times = notification.title();
-        mentioned.showTitle(Title.title(content, subtitle, times.fadeIn(), times.stay(), times.fadeOut()));
+        Platforms.current().showTitle(mentioned, content, subtitle, times.fadeIn(), times.stay(), times.fadeOut());
     }
 
     private void showBossBar(Player mentioned, Component content, MentionNotification notification) {
         MentionNotification.BossBarSettings settings = notification.bossBar();
-        BossBar bar = BossBar.bossBar(content, settings.progress(), settings.color(), settings.overlay());
         UUID playerId = mentioned.getUniqueId();
 
         removeBar(playerId);
+        MentionBossBar bar = Platforms.current().showBossBar(mentioned, content, settings.progress(),
+                settings.color(), settings.overlay());
         visibleBars.put(playerId, bar);
-        mentioned.showBossBar(bar);
 
         long delay = settings.durationSeconds() * 20L;
         hideTasks.put(playerId, Bukkit.getScheduler().runTaskLater(plugin, () -> removeBar(playerId, bar), delay));
@@ -160,8 +161,9 @@ public final class MentionNotifier {
         removeBar(playerId, visibleBars.get(playerId));
     }
 
-    private void removeBar(UUID playerId, BossBar bar) {
-        if (bar == null) {
+    private void removeBar(UUID playerId, MentionBossBar bar) {
+        // A stale timer must not cancel the replacement bar's timer.
+        if (bar == null || !visibleBars.remove(playerId, bar)) {
             return;
         }
 
@@ -169,15 +171,7 @@ public final class MentionNotifier {
         if (task != null) {
             task.cancel();
         }
-        // Only hide the bar when it is still the one this player is looking at
-        if (!visibleBars.remove(playerId, bar)) {
-            return;
-        }
-
-        Player player = Bukkit.getPlayer(playerId);
-        if (player != null && player.isOnline()) {
-            player.hideBossBar(bar);
-        }
+        bar.hide();
     }
 
     private Component render(String text, Player sender) {

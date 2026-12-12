@@ -6,6 +6,7 @@ import java.util.List;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
+import com.nonxedy.nonchat.platform.Platforms;
 import com.nonxedy.nonchat.util.items.localization.ItemLocalizationUtil;
 import com.nonxedy.nonchat.util.lang.TranslationUtil;
 
@@ -54,7 +55,7 @@ public class ItemDisplayUtil {
         // Check if item has custom display name with formatting
         if (item.hasItemMeta() && item.getItemMeta().hasDisplayName()) {
             // Use the original item display name component (preserving custom colors)
-            Component displayNameComponent = item.getItemMeta().displayName();
+            Component displayNameComponent = Platforms.current().displayName(item.getItemMeta());
             
             // Create bracketed component with custom name
             Component itemComponent = Component.text("[")
@@ -99,7 +100,7 @@ public class ItemDisplayUtil {
         // Add item name - preserve original formatting if it has custom display name
         if (item.hasItemMeta() && item.getItemMeta().hasDisplayName()) {
             // Use the original display name component with all formatting
-            Component displayNameComponent = item.getItemMeta().displayName()
+            Component displayNameComponent = Platforms.current().displayName(item.getItemMeta())
                 .decoration(TextDecoration.ITALIC, false)
                 .decoration(TextDecoration.BOLD, false);
             lines.add(displayNameComponent);
@@ -135,7 +136,7 @@ public class ItemDisplayUtil {
         
         // Add lore if exists
         if (item.hasItemMeta() && item.getItemMeta().hasLore()) {
-            List<Component> lore = item.getItemMeta().lore();
+            List<Component> lore = Platforms.current().lore(item.getItemMeta());
             
             if (lore != null && !lore.isEmpty()) {
                 // Add a blank line after name
@@ -170,7 +171,7 @@ public class ItemDisplayUtil {
     public static String getItemName(ItemStack item) {
         if (item.hasItemMeta() && item.getItemMeta().hasDisplayName()) {
             return PlainTextComponentSerializer.plainText()
-                .serialize(item.getItemMeta().displayName());
+                .serialize(Platforms.current().displayName(item.getItemMeta()));
         } else {
             return formatMaterialName(item.getType().name());
         }

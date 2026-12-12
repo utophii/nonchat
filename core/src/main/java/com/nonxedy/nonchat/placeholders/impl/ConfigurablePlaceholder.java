@@ -8,9 +8,11 @@ import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.Damageable;
+import org.bukkit.inventory.meta.ItemMeta;
 import org.jetbrains.annotations.NotNull;
 
 import com.nonxedy.nonchat.api.InteractivePlaceholder;
+import com.nonxedy.nonchat.platform.Platforms;
 import com.nonxedy.nonchat.util.core.colors.ColorUtil;
 import com.nonxedy.nonchat.util.items.localization.ItemLocalizationUtil;
 
@@ -216,7 +218,7 @@ public class ConfigurablePlaceholder implements InteractivePlaceholder {
 
         // Special placeholders for item and ping
         if (placeholder.equals("item")) {
-            org.bukkit.inventory.ItemStack item = player.getInventory().getItemInMainHand();
+            ItemStack item = player.getInventory().getItemInMainHand();
             processed = processItemPlaceholders(processed, player, item);
         } else if (placeholder.equals("ping")) {
             int ping = player.getPing();
@@ -251,25 +253,20 @@ public class ConfigurablePlaceholder implements InteractivePlaceholder {
             return text;
         }
 
-        // Basic item info - use Adventure API's displayName() instead of deprecated
-        // getDisplayName()
-        // Use ItemLocalizationUtil for proper localization (handles both custom names and material names)
-        // Get player's locale for proper translation
-        String playerLocale = player.locale().toString();
-        Component itemComponent = ItemLocalizationUtil.createTranslatableItemComponent(item, playerLocale);
-        
-        // Use LegacyComponentSerializer to preserve colors in item name
-        String itemName = LegacyComponentSerializer.legacySection()
-                .serialize(itemComponent);
-
-        text = text.replace("{item_name}", itemName);
+        ItemMeta meta = item.getItemMeta();
+        if (text.contains("{item_name}")) {
+            // String templates need a readable fallback when the server has no translations.
+            String itemName = meta != null && meta.hasDisplayName()
+                    ? LegacyComponentSerializer.legacySection().serialize(Platforms.current().displayName(meta))
+                    : ItemLocalizationUtil.getTranslatedItemName(item, Platforms.current().locale(player).toString());
+            text = text.replace("{item_name}", itemName);
+        }
         text = text.replace("{item_amount}", String.valueOf(item.getAmount()));
         text = text.replace("{item_id}", item.getType().getKey().getKey());
 
-        // Lore - use Adventure API's lore() instead of deprecated getLore()
-        if (item.getItemMeta() != null && item.getItemMeta().hasLore()) {
+        if (meta != null && meta.hasLore()) {
             StringBuilder loreBuilder = new StringBuilder();
-            List<Component> loreComponents = item.getItemMeta().lore();
+            List<Component> loreComponents = Platforms.current().lore(meta);
             if (loreComponents != null) {
                 for (Component loreLine : loreComponents) {
                     if (loreBuilder.length() > 0)
@@ -286,12 +283,12 @@ public class ConfigurablePlaceholder implements InteractivePlaceholder {
         }
 
         // Enchantments
-        if (item.getItemMeta() != null && item.getItemMeta().hasEnchants()) {
+        if (meta != null && meta.hasEnchants()) {
             StringBuilder enchantBuilder = new StringBuilder();
-            for (Enchantment enchantment : item.getItemMeta().getEnchants().keySet()) {
+            for (Enchantment enchantment : meta.getEnchants().keySet()) {
                 if (enchantBuilder.length() > 0)
                     enchantBuilder.append(", ");
-                int level = item.getItemMeta().getEnchantLevel(enchantment);
+                int level = meta.getEnchantLevel(enchantment);
                 String enchantName = enchantment.getKey().getKey().replace("_", " ").toLowerCase();
                 enchantBuilder.append(enchantName).append(" ").append(level);
             }
@@ -301,8 +298,7 @@ public class ConfigurablePlaceholder implements InteractivePlaceholder {
         }
 
         // Durability - use Damageable interface instead of deprecated getDurability()
-        if (item.getType().getMaxDurability() > 0 && item.getItemMeta() instanceof Damageable) {
-            Damageable damageable = (Damageable) item.getItemMeta();
+        if (item.getType().getMaxDurability() > 0 && meta instanceof Damageable damageable) {
             int maxDurability = item.getType().getMaxDurability();
             int damage = damageable.hasDamage() ? damageable.getDamage() : 0;
             int currentDurability = maxDurability - damage;

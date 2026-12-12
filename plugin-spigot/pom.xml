@@ -1,0 +1,179 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>com.nonxedy.nonchat</groupId>
+    <artifactId>nonchat-parent</artifactId>
+    <version>${revision}</version>
+  </parent>
+
+  <artifactId>nonchat-plugin-spigot</artifactId>
+  <name>nonchat — Spigot plugin (shaded)</name>
+
+  <dependencies>
+    <dependency>
+      <groupId>com.nonxedy.nonchat</groupId>
+      <artifactId>nonchat-core</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.nonxedy.nonchat</groupId>
+      <artifactId>nonchat-platform-spigot</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+
+    <!-- The serializers pull in adventure-key, serializer-json, serializer-commons and option. -->
+    <dependency>
+      <groupId>net.kyori</groupId>
+      <artifactId>adventure-api</artifactId>
+      <version>${adventure.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>net.kyori</groupId>
+      <artifactId>adventure-text-minimessage</artifactId>
+      <version>${adventure.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>net.kyori</groupId>
+      <artifactId>adventure-text-serializer-plain</artifactId>
+      <version>${adventure.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>net.kyori</groupId>
+      <artifactId>adventure-text-serializer-legacy</artifactId>
+      <version>${adventure.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>net.kyori</groupId>
+      <artifactId>adventure-text-serializer-gson</artifactId>
+      <version>${adventure.version}</version>
+    </dependency>
+
+    <!-- All version adapters, ServiceLoader will find any version -->
+    <dependency>
+      <groupId>com.nonxedy.nonchat</groupId>
+      <artifactId>nonchat-v1_21_R1</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>com.nonxedy.nonchat</groupId>
+      <artifactId>nonchat-v26_1_R1</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>com.nonxedy.nonchat</groupId>
+      <artifactId>nonchat-v26_2_R1</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>com.nonxedy.nonchat</groupId>
+      <artifactId>nonchat-v26_3_R1</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <finalName>nonchat-spigot-${project.version}</finalName>
+
+    <resources>
+      <resource>
+        <directory>../plugin/src/main/resources</directory>
+        <filtering>true</filtering>
+        <includes>
+          <include>plugin.yml</include>
+          <include>config.yml</include>
+          <include>langs/*.yml</include>
+        </includes>
+      </resource>
+      <resource>
+        <directory>../plugin/src/main/resources</directory>
+        <filtering>false</filtering>
+        <excludes>
+          <exclude>plugin.yml</exclude>
+          <exclude>config.yml</exclude>
+          <exclude>langs/*.yml</exclude>
+        </excludes>
+      </resource>
+    </resources>
+
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-resources-plugin</artifactId>
+        <version>3.5.0</version>
+        <configuration>
+          <useDefaultDelimiters>false</useDefaultDelimiters>
+          <delimiters>
+            <delimiter>${*}</delimiter>
+          </delimiters>
+        </configuration>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-shade-plugin</artifactId>
+        <version>3.6.2</version>
+        <executions>
+          <execution>
+            <phase>package</phase>
+            <goals><goal>shade</goal></goals>
+            <configuration>
+              <createDependencyReducedPom>false</createDependencyReducedPom>
+              <artifactSet>
+                <excludes>
+                  <exclude>com.google.code.gson:*</exclude>
+                  <exclude>org.jetbrains:annotations</exclude>
+                  <exclude>com.google.auto.service:auto-service-annotations</exclude>
+                </excludes>
+              </artifactSet>
+              <relocations>
+                <relocation>
+                  <pattern>net.kyori</pattern>
+                  <shadedPattern>com.nonxedy.nonchat.libs.kyori</shadedPattern>
+                </relocation>
+                <relocation>
+                  <pattern>org.mariadb.jdbc</pattern>
+                  <shadedPattern>com.nonxedy.nonchat.libs.mariadb</shadedPattern>
+                </relocation>
+                <relocation>
+                  <pattern>com.github.benmanes.caffeine</pattern>
+                  <shadedPattern>com.nonxedy.nonchat.libs.caffeine</shadedPattern>
+                </relocation>
+                <relocation>
+                  <pattern>dev.faststats</pattern>
+                  <shadedPattern>com.nonxedy.nonchat.libs.faststats</shadedPattern>
+                </relocation>
+              </relocations>
+
+              <filters>
+                <filter>
+                  <artifact>com.nonxedy.nonchat:nonchat-core</artifact>
+                  <excludes>
+                    <exclude>com/nonxedy/nonchat/platform/paper/**</exclude>
+                    <exclude>META-INF/services/com.nonxedy.nonchat.platform.ServerPlatform</exclude>
+                  </excludes>
+                </filter>
+                <filter>
+                  <artifact>*:*</artifact>
+                  <excludes>
+                    <exclude>META-INF/MANIFEST.MF</exclude>
+                    <exclude>META-INF/*.SF</exclude>
+                    <exclude>META-INF/*.DSA</exclude>
+                    <exclude>META-INF/*.RSA</exclude>
+                  </excludes>
+                </filter>
+              </filters>
+
+              <transformers>
+                <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
+                <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
+                  <mainClass>com.nonxedy.nonchat.Nonchat</mainClass>
+                </transformer>
+              </transformers>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>

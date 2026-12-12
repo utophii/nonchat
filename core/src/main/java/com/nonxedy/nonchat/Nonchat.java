@@ -5,9 +5,12 @@ import java.sql.SQLException;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Locale;
+import java.util.function.BooleanSupplier;
 import java.util.logging.Level;
 
 import org.bukkit.Bukkit;
+import org.bukkit.entity.Player;
+import org.bukkit.event.HandlerList;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import com.nonxedy.nonchat.api.Channel;
@@ -34,6 +37,8 @@ import com.nonxedy.nonchat.moderation.SanctionsManager;
 import com.nonxedy.nonchat.moderation.StrikeStorage;
 import com.nonxedy.nonchat.network.CrossServerService;
 import com.nonxedy.nonchat.placeholders.NonchatExpansion;
+import com.nonxedy.nonchat.platform.Platforms;
+import com.nonxedy.nonchat.platform.ServerPlatform;
 import com.nonxedy.nonchat.service.ChatService;
 import com.nonxedy.nonchat.service.CommandService;
 import com.nonxedy.nonchat.service.ConfigService;
@@ -54,8 +59,7 @@ import com.nonxedy.nonchat.util.items.localization.ItemLocalizationUtil;
 import dev.faststats.bukkit.BukkitMetrics;
 import dev.faststats.core.ErrorTracker;
 import dev.faststats.core.data.Metric;
-import lombok.extern.slf4j.Slf4j;
-@Slf4j
+
 public class Nonchat extends JavaPlugin {
 
     private ChatService chatService;
@@ -83,19 +87,32 @@ public class Nonchat extends JavaPlugin {
     private IPlatformAdapter platformAdapter;
 
     public static final ErrorTracker ERROR_TRACKER = ErrorTracker.contextAware();
-    private final BukkitMetrics metrics = BukkitMetrics.factory()
-        .token("b1aef8463d939edcdbdd4027352dcc86")
-        .addMetric(Metric.number("worlds", () -> getServer().getWorlds().size()))
-        .addMetric(Metric.number("plugins", () -> getServer().getPluginManager().getPlugins().length))
-        .addMetric(Metric.number("players_online", () -> getServer().getOnlinePlayers().size()))
-        .errorTracker(ERROR_TRACKER)
-        .debug(false)
-        .onFlush(() -> resetCounters()) // Useful for cleaning up data, invalidating caches, or resetting counters
-        .create(this);
+    private BukkitMetrics metrics;
+
+    private BukkitMetrics createMetrics() {
+        return BukkitMetrics.factory()
+                .token("b1aef8463d939edcdbdd4027352dcc86")
+                .addMetric(Metric.number("worlds", () -> getServer().getWorlds().size()))
+                .addMetric(Metric.number("plugins", () -> getServer().getPluginManager().getPlugins().length))
+                .addMetric(Metric.number("players_online", () -> getServer().getOnlinePlayers().size()))
+                .errorTracker(ERROR_TRACKER)
+                .debug(false)
+                .onFlush(() -> resetCounters()) // Useful for cleaning up data, invalidating caches, or resetting counters
+                .create(this);
+    }
 
     @Override
     public void onEnable() {
         try {
+            ServerPlatform platform = Platforms.current();
+            String reason = platform.incompatibilityReason();
+            if (reason != null) {
+                getLogger().severe(reason.replace("<version>", getDescription().getVersion()));
+                getServer().getPluginManager().disablePlugin(this);
+                return;
+            }
+            getLogger().info("Platform: " + platform.name());
+            metrics = createMetrics();
             saveDefaultConfig();
             
             // Only save language files if they don't exist (preserve user changes)
@@ -282,8 +299,11 @@ public class Nonchat extends JavaPlugin {
 
             // Register join/quit listener
             Bukkit.getPluginManager().registerEvents(new JoinQuitListener(configService.getConfig(), chatManager.getChannelManager(), chatManager), this);
-            this.mentionTabCompleteListener = new MentionTabCompleteListener(() -> configService.getConfig().isMentionsEnabled());
+            BooleanSupplier mentionsEnabled = () -> configService.getConfig().isMentionsEnabled();
+            this.mentionTabCompleteListener = new MentionTabCompleteListener(mentionsEnabled);
             Bukkit.getPluginManager().registerEvents(mentionTabCompleteListener, this);
+            Platforms.current().createAsyncTabCompleteListener(mentionsEnabled)
+                    .ifPresent(listener -> Bukkit.getPluginManager().registerEvents(listener, this));
             mentionTabCompleteListener.refreshAllPlayers();
 
             // Log successful listener registration
@@ -342,7 +362,7 @@ public class Nonchat extends JavaPlugin {
                 }
 
                 @Override
-                public Channel getPlayerChannel(org.bukkit.entity.Player player) {
+                public Channel getPlayerChannel(Player player) {
                     return chatManager.getPlayerChannel(player);
                 }
             });
@@ -384,6 +404,10 @@ public class Nonchat extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        // An incompatible jar has no services or component API available.
+        if (metrics == null) {
+            return;
+        }
         try {
             if (crossServerService != null) {
                 crossServerService.close();
@@ -434,6 +458,7 @@ public class Nonchat extends JavaPlugin {
             MessageUtil.send(Bukkit.getConsoleSender(), ColorUtil.parseComponentCached("§d[nonchat] §cplugin disabled"));
             
             metrics.shutdown();
+            metrics = null;
 
         } catch (Exception e) {
             getLogger().log(Level.WARNING, "Error during plugin shutdown: {0}", e.getMessage());
@@ -584,7 +609,7 @@ public class Nonchat extends JavaPlugin {
         try {
             // Unregister existing damage tracking listener if it exists
             if (damageTrackingListener != null) {
-                org.bukkit.event.HandlerList.unregisterAll(damageTrackingListener);
+                HandlerList.unregisterAll(damageTrackingListener);
                 damageTrackingListener = null;
             }
             

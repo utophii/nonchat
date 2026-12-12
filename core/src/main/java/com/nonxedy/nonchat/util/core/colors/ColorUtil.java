@@ -1,7 +1,5 @@
 package com.nonxedy.nonchat.util.core.colors;
 
-import java.lang.invoke.MethodHandles;
-import java.lang.invoke.MethodType;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -16,16 +14,16 @@ import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import com.nonxedy.nonchat.platform.Platforms;
+
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.ObjectComponent;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.kyori.adventure.text.minimessage.tag.Tag;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import net.kyori.adventure.text.minimessage.tag.standard.StandardTags;
-import net.kyori.adventure.text.object.ObjectContents;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 
@@ -827,17 +825,7 @@ public final class ColorUtil {
         });
     }
 
-    private static final boolean MODERN_HEAD_RENDERER_AVAILABLE = detectHeadRenderer();
-
-    private static boolean detectHeadRenderer() {
-        try {
-            MethodHandles.publicLookup().findStatic(Component.class, "object",
-                    MethodType.methodType(ObjectComponent.class, ObjectContents.class));
-            return true;
-        } catch (NoClassDefFoundError | NoSuchMethodException | IllegalAccessException e) {
-            return false;
-        }
-    }
+    private static final boolean MODERN_HEAD_RENDERER_AVAILABLE = Platforms.current().supportsObjectComponents();
 
     private static @NotNull Component createHeadComponent(@NotNull String rawTarget, boolean showHat) {
         String target = rawTarget.trim();

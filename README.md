@@ -77,6 +77,18 @@ Use `[item]` in your messages to showcase the item you're currently holding:
 3. Start/restart your server
 4. Configure in `plugins/nonchat/config.yml`
 
+### Spigot limitations
+
+Chat and private messages support hex colors, gradients, hover text and click actions. You can connect Paper and Spigot servers using the same cross-server chat configuration.
+
+| Feature | Behavior on Spigot |
+|---|---|
+| Join, quit and death messages, mention titles and boss bars | Legacy text keeps colors, including hex. Hover, click, custom fonts and shadows are lost. Translated names in death messages appear in English. |
+| Player heads in formats and remote chat | Names and UUIDs render as heads with BungeeCord chat R0.4 (tested on 1.21.11 and later). Older R0.3 builds such as 1.21.6 show gold `[name]` text. Texture paths also fall back to text. |
+| Items | The client translates `[item]` names in chat. String templates using `{item_name}` fall back to the material name. Custom names and lore use legacy formatting. |
+| Mention completion | Players get custom chat suggestions and synchronous tab completion. Paper also provides asynchronous completion. |
+| ChatColor | Only the modern string API is supported. |
+
 ## 📚 Documentation
 
 Visit our [Wiki](https://github.com/utophii/nonchat/wiki) for detailed setup instructions and configuration guides.

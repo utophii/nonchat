@@ -10,6 +10,9 @@ on:
       - 'api/**'
       - 'core/**'
       - 'plugin/**'
+      - 'platform-spigot/**'
+      - 'plugin-spigot/**'
+      - 'spigot-compat-check/**'
       - 'v1_21_R1/**'
       - 'v26_1_R1/**'
       - 'v26_2_R1/**'
@@ -23,6 +26,9 @@ on:
       - 'api/**'
       - 'core/**'
       - 'plugin/**'
+      - 'platform-spigot/**'
+      - 'plugin-spigot/**'
+      - 'spigot-compat-check/**'
       - 'v1_21_R1/**'
       - 'v26_1_R1/**'
       - 'v26_2_R1/**'
@@ -49,23 +55,18 @@ jobs:
           distribution: 'temurin'
           cache: maven
 
-      - name: Build plugin reactor
-        run: mvn -B -ntp clean verify -pl plugin -am
+      - name: Build and verify Paper and Spigot jars
+        run: mvn -B -ntp clean verify -pl plugin,plugin-spigot,spigot-compat-check -am
 
-      - name: Verify shaded artifact
-        run: |
-          ls -lh plugin/target
-          find plugin/target -maxdepth 1 -type f -name 'nonchat-*.jar' | grep .
-          ls -lh plugin/target/nonchat-*.jar
-          echo "Build successful"
-
-      - name: Upload jar artifact
+      - name: Upload jar artifacts
         uses: actions/upload-artifact@v4
         with:
           name: nonchat-${{ github.sha }}
           path: |
             plugin/target/nonchat-*.jar
+            plugin-spigot/target/nonchat-spigot-*.jar
             !plugin/target/original-*.jar
+            !plugin-spigot/target/original-*.jar
           retention-days: 30
 
       - name: Update dependency graph

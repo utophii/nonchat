@@ -12,7 +12,7 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.server.TabCompleteEvent;
 
-import com.destroystokyo.paper.event.server.AsyncTabCompleteEvent;
+import com.nonxedy.nonchat.platform.Platforms;
 import com.nonxedy.nonchat.util.chat.MentionCompletionUtil;
 
 public class MentionTabCompleteListener implements Listener {
@@ -59,23 +59,8 @@ public class MentionTabCompleteListener implements Listener {
     }
 
     @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
-    public void onAsyncTabComplete(AsyncTabCompleteEvent event) {
-        if (!isEnabled() || event.isCommand() || !(event.getSender() instanceof Player player)) {
-            return;
-        }
-
-        List<String> suggestions = MentionCompletionUtil.getMentionSuggestions(player, MentionCompletionUtil.extractLastToken(event.getBuffer()));
-        if (suggestions.isEmpty()) {
-            return;
-        }
-
-        event.setCompletions(suggestions);
-        event.setHandled(true);
-    }
-
-    @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
     public void onTabComplete(TabCompleteEvent event) {
-        if (!isEnabled() || event.isCommand() || !(event.getSender() instanceof Player player)) {
+        if (!isEnabled() || Platforms.current().isCommandCompletion(event) || !(event.getSender() instanceof Player player)) {
             return;
         }
 

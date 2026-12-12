@@ -22,6 +22,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonSyntaxException;
 import com.nonxedy.nonchat.Nonchat;
+import com.nonxedy.nonchat.platform.Platforms;
 import com.nonxedy.nonchat.util.chat.filters.LinkDetector;
 import com.nonxedy.nonchat.util.core.colors.ColorUtil;
 import com.nonxedy.nonchat.util.core.messages.MessageUtil;
@@ -48,7 +49,7 @@ public final class UpdateChecker implements Listener {
     // Constructor to initialize class variables
     public UpdateChecker(Nonchat plugin) {
         this.plugin = plugin;
-        this.currentVersion = plugin.getPluginMeta().getVersion();
+        this.currentVersion = Platforms.current().pluginVersion(plugin);
         
         if (!plugin.getConfigService().getConfig().isUpdateCheckerEnabled()) {
             plugin.logResponse("Update checker is disabled in config");

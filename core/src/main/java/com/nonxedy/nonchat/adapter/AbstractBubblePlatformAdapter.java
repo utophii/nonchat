@@ -1,6 +1,8 @@
 package com.nonxedy.nonchat.adapter;
 
+import com.nonxedy.nonchat.api.IMessageHandler;
 import com.nonxedy.nonchat.api.ServiceAdapter;
+import com.nonxedy.nonchat.platform.Platforms;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -10,6 +12,7 @@ import org.bukkit.Location;
 import org.bukkit.entity.Display;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.TextDisplay;
+import org.bukkit.event.Listener;
 import org.bukkit.util.Transformation;
 import org.joml.AxisAngle4f;
 import org.joml.Vector3f;
@@ -17,6 +20,11 @@ import org.joml.Vector3f;
 public abstract class AbstractBubblePlatformAdapter extends ServiceAdapter {
     protected AbstractBubblePlatformAdapter(String supportedVersion) {
         super(supportedVersion);
+    }
+
+    @Override
+    protected Listener createChatListener(IMessageHandler handler) {
+        return Platforms.current().createChatListener(handler);
     }
 
     @Override
@@ -42,7 +50,7 @@ public abstract class AbstractBubblePlatformAdapter extends ServiceAdapter {
         for (int i = 0; i < lines.length; i++) {
             Location lineLocation = location.clone().add(0.0D, (lines.length - i - 1) * 0.25D, 0.0D);
             TextDisplay display = player.getWorld().spawn(lineLocation, TextDisplay.class);
-            display.text(Component.text(lines[i]));
+            Platforms.current().setDisplayText(display, Component.text(lines[i]));
             display.setPersistent(false);
             display.setInvulnerable(true);
             display.setShadowed(false);
