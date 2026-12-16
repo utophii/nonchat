@@ -6,8 +6,13 @@ import com.nonxedy.nonchat.util.special.mention.MentionNotifier.RenderedMention;
 
 import net.kyori.adventure.text.Component;
 
-// Messages carried by the proxy's BungeeCord compatibility channel.
-public record ProxyPacket(UUID id, UUID source, UUID destination, long createdAt, Payload payload) {
+// The origin is the proxy's name for the requesting backend, shared by a request and its response.
+// Only a channel publication that needs no response can omit it.
+public record ProxyPacket(UUID id, UUID source, UUID destination, long createdAt, String originServer, Payload payload) {
+    public ProxyPacket response(UUID responder, Payload response) {
+        return new ProxyPacket(id, responder, source, System.currentTimeMillis(), originServer, response);
+    }
+
     public sealed interface Payload permits Lookup, Found, ChannelMessage, PrivateMessage, Receipt {}
 
     public record Lookup(String name) implements Payload {}

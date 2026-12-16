@@ -9,6 +9,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -16,6 +17,8 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import com.nonxedy.nonchat.network.ProxyPacket.ChannelMessage;
 import com.nonxedy.nonchat.network.ProxyPacket.Found;
@@ -31,6 +34,9 @@ import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 
 class ProxyPacketCodecTest {
+    // Version, three present UUIDs and the timestamp precede the origin string.
+    private static final int ORIGIN_OFFSET = 1 + 3 * (1 + 2 * Long.BYTES) + Long.BYTES;
+    private static final String ORIGIN = "lobby-1";
     private static final UUID PLAYER = UUID.randomUUID();
     private static final Component MESSAGE = Component.text("Hello Привет 😀", TextColor.color(0x84ffb8))
             .decorate(TextDecoration.BOLD).hoverEvent(Component.text("Hover text"))
@@ -56,21 +62,66 @@ class ProxyPacketCodecTest {
     }
 
     @Test
-    void wrapsTheDocumentedBungeeForwardProtocolWithoutOfflineQueuing() throws IOException {
-        ProxyPacket packet = packet(new Lookup("Player"));
-        DataInputStream in = new DataInputStream(new ByteArrayInputStream(ProxyPacketCodec.forward(packet, null)));
-        assertEquals("Forward", in.readUTF());
-        assertEquals("ONLINE", in.readUTF());
-        assertEquals(packet, ProxyPacketCodec.receive(in.readAllBytes()));
+    void discoversTheBackendThroughGetServer() throws IOException {
+        DataInputStream in = new DataInputStream(new ByteArrayInputStream(ProxyPacketCodec.getServer()));
+        assertEquals("GetServer", in.readUTF());
+        assertEquals(0, in.available());
+        assertEquals(ORIGIN, ProxyPacketCodec.readServerName(serverResponse(ORIGIN)));
+        assertNull(ProxyPacketCodec.receive(serverResponse(ORIGIN)));
+        assertNull(ProxyPacketCodec.readServerName(ProxyPacketCodec.forward(packet(new Lookup("Player")))));
+        byte[] response = serverResponse(ORIGIN);
+        assertThrows(IOException.class, () -> ProxyPacketCodec.readServerName(Arrays.copyOf(response, response.length + 1)));
+        assertThrows(IOException.class, () -> ProxyPacketCodec.readServerName(ProxyPacketCodec.getServer()));
     }
 
     @Test
-    void targetsPrivateTrafficToThePlayersBackend() throws IOException {
-        ProxyPacket packet = packet(new Lookup("Player"));
-        DataInputStream in = new DataInputStream(new ByteArrayInputStream(ProxyPacketCodec.forward(packet, "Player")));
-        assertEquals("ForwardToPlayer", in.readUTF());
-        assertEquals("Player", in.readUTF());
-        assertEquals(packet, ProxyPacketCodec.receive(in.readAllBytes()));
+    void broadcastsChannelMessagesAndTargetsRequestedAcknowledgements() throws IOException {
+        ChannelMessage channel = new ChannelMessage(PLAYER, "Sender", "global", MESSAGE, "hello", null);
+        assertForwarded(packet(channel, null), "Forward", "ONLINE");
+        ProxyPacket request = assertForwarded(packet(channel), "Forward", "ONLINE");
+        assertForwarded(request.response(UUID.randomUUID(), new Receipt("delivered", null)), "Forward", ORIGIN);
+    }
+
+    @Test
+    void targetsBothLegsOfPlayerLookup() throws IOException {
+        ProxyPacket request = assertForwarded(packet(new Lookup("Player")), "ForwardToPlayer", "Player");
+        assertForwarded(request.response(UUID.randomUUID(), new Found(PLAYER, "Player")), "Forward", ORIGIN);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void returnsEditedPrivateMessagesOnlyToTheOriginatingBackend(boolean console) throws IOException {
+        PrivateMessage message = new PrivateMessage(console ? null : PLAYER, console ? "Console" : "Sender",
+                UUID.randomUUID(), "Target", Component.text("Before edit"), false, false);
+        ProxyPacket request = assertForwarded(packet(message), "ForwardToPlayer", "Target");
+        ProxyPacket response = request.response(request.destination(), new Receipt("delivered", MESSAGE));
+        ProxyPacket received = assertForwarded(response, "Forward", ORIGIN);
+        assertEquals(request.id(), received.id());
+        assertEquals(request.destination(), received.source());
+        assertEquals(request.source(), received.destination());
+        assertEquals(MESSAGE, ((Receipt) received.payload()).message());
+        assertForwarded(request.response(request.destination(), new Receipt("cancelled", null)), "Forward", ORIGIN);
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {" ", "ALL", "ONLINE", "all", "OnLiNe"})
+    void neverFallsBackToBroadcastForMissingOrReservedOrigins(String origin) {
+        if (origin != null) {
+            assertThrows(IOException.class, () -> ProxyPacketCodec.readServerName(serverResponse(origin)));
+        }
+        assertThrows(IOException.class, () -> ProxyPacketCodec.forward(packet(new Receipt("delivered", MESSAGE), origin)));
+        assertThrows(IOException.class, () -> ProxyPacketCodec.forward(packet(new PrivateMessage(
+                null, "Console", PLAYER, "Target", MESSAGE, false, false), origin)));
+    }
+
+    @Test
+    void rejectsBroadcastRoutesOnIncomingPrivateMessages() throws IOException {
+        PrivateMessage message = new PrivateMessage(null, "Console", PLAYER, "Target", MESSAGE, false, false);
+        byte[] bytes = ProxyPacketCodec.encode(packet(message, "lobby1"));
+        byte[] broadcast = "ONLINE".getBytes(StandardCharsets.US_ASCII);
+        System.arraycopy(broadcast, 0, bytes, ORIGIN_OFFSET + Short.BYTES, broadcast.length);
+        assertThrows(IOException.class, () -> ProxyPacketCodec.decode(bytes));
     }
 
     @Test
@@ -93,10 +144,10 @@ class ProxyPacketCodecTest {
     @Test
     void rejectsUnknownVersionsTypesAndMissingIdentities() throws IOException {
         byte[] version = ProxyPacketCodec.encode(packet(new Lookup("Player")));
-        version[0] = 100;
+        version[0] = 2;
         assertThrows(IOException.class, () -> ProxyPacketCodec.decode(version));
         byte[] type = ProxyPacketCodec.encode(packet(new Lookup("Player")));
-        type[60] = 100;
+        type[ORIGIN_OFFSET + Short.BYTES + ORIGIN.length()] = 100;
         assertThrows(IOException.class, () -> ProxyPacketCodec.decode(type));
         assertThrows(IOException.class, () -> ProxyPacketCodec.decode(ProxyPacketCodec.encode(
                 packet(new Found(null, "Player")))));
@@ -112,11 +163,34 @@ class ProxyPacketCodecTest {
         assertThrows(IOException.class, () -> ProxyPacketCodec.receive(bytes.toByteArray()));
         Component huge = Component.text("x".repeat(ProxyPacketCodec.MAX_PAYLOAD_BYTES));
         assertThrows(IOException.class, () -> ProxyPacketCodec.encode(packet(new Receipt("delivered", huge))));
+        ProxyPacket longRoute = packet(new Receipt("delivered", MESSAGE), "x".repeat(17_000));
+        assertThrows(IOException.class, () -> ProxyPacketCodec.forward(longRoute));
         assertThrows(IOException.class, () -> ProxyPacketCodec.decode(new byte[ProxyPacketCodec.MAX_PAYLOAD_BYTES + 1]));
     }
 
     private static ProxyPacket packet(Payload payload) {
+        return packet(payload, ORIGIN);
+    }
+
+    private static ProxyPacket packet(Payload payload, String origin) {
         return new ProxyPacket(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
-                System.currentTimeMillis(), payload);
+                System.currentTimeMillis(), origin, payload);
+    }
+
+    private static byte[] serverResponse(String name) throws IOException {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        DataOutputStream out = new DataOutputStream(bytes);
+        out.writeUTF("GetServer");
+        out.writeUTF(name);
+        return bytes.toByteArray();
+    }
+
+    private static ProxyPacket assertForwarded(ProxyPacket packet, String command, String target) throws IOException {
+        DataInputStream in = new DataInputStream(new ByteArrayInputStream(ProxyPacketCodec.forward(packet)));
+        assertEquals(command, in.readUTF());
+        assertEquals(target, in.readUTF());
+        ProxyPacket received = ProxyPacketCodec.receive(in.readAllBytes());
+        assertEquals(packet, received);
+        return received;
     }
 }

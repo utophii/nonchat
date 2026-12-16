@@ -64,7 +64,7 @@ public final class CrossServerService implements AutoCloseable {
         if (deliveredLocally || !config.isUndeliveredMessageNotificationEnabled()) {
             transport.publish(payload);
         } else {
-            transport.request(payload, null, null, Receipt.class, response -> {
+            transport.request(payload, null, Receipt.class, response -> {
                 if (response == null && sender.isOnline()) {
                     feedback(sender, "cross-server-unconfirmed", "");
                 }
@@ -78,7 +78,7 @@ public final class CrossServerService implements AutoCloseable {
             callback.accept(null);
             return;
         }
-        transport.request(new Lookup(name), name, null, Found.class, response -> {
+        transport.request(new Lookup(name), null, Found.class, response -> {
             if (response != null && response.payload() instanceof Found found && found.name().equalsIgnoreCase(name)) {
                 callback.accept(new RemotePlayer(found.playerId(), found.name(), response.source()));
             } else {
@@ -147,7 +147,7 @@ public final class CrossServerService implements AutoCloseable {
         String senderName = player == null ? "Console" : player.getName();
         PrivateMessage payload = new PrivateMessage(senderId, senderName, target.id(), target.name(),
                 event.getMessage(), reply, bypass);
-        transport.request(payload, target.name(), target.server(), Receipt.class, response -> {
+        transport.request(payload, target.server(), Receipt.class, response -> {
             sending.remove(sender);
             if (player != null && !player.isOnline()) {
                 return;
@@ -239,11 +239,9 @@ public final class CrossServerService implements AutoCloseable {
             transport.respond(packet, new Receipt(failure, null));
             return;
         }
-        // Ensure the edited component fits the receipt before delivering it.
-        Receipt receipt = new Receipt("delivered", event.getMessage());
+        Runnable sendReceipt;
         try {
-            ProxyPacketCodec.encode(new ProxyPacket(packet.id(), packet.source(), packet.source(),
-                    System.currentTimeMillis(), receipt));
+            sendReceipt = transport.prepareResponse(packet, new Receipt("delivered", event.getMessage()));
         } catch (IOException ex) {
             transport.respond(packet, new Receipt("cross-server-unconfirmed", null));
             return;
@@ -256,7 +254,7 @@ public final class CrossServerService implements AutoCloseable {
             plugin.getSpyCommand().onRemotePrivateMessage(receiver, message.senderId(), message.senderName(),
                     receiver.getUniqueId(), receiver.getName(), event.getMessage());
         }
-        transport.respond(packet, receipt);
+        sendReceipt.run();
     }
 
     private String privateFailure(Player receiver, PrivateMessage message) {

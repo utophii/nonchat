@@ -23,10 +23,40 @@ public final class ProxyPacketCodec {
     public static final String SUBCHANNEL = "nonchat:messages";
     // Leave room for the proxy forwarding header within BungeeCord's packet limit.
     public static final int MAX_PAYLOAD_BYTES = 30_000;
-    private static final int VERSION = 2;
+    private static final int VERSION = 3;
+    private static final String GET_SERVER = "GetServer";
     private static final GsonComponentSerializer JSON = GsonComponentSerializer.gson();
 
     private ProxyPacketCodec() {}
+
+    public static byte[] getServer() throws IOException {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (DataOutputStream out = new DataOutputStream(bytes)) {
+            out.writeUTF(GET_SERVER);
+        }
+        return bytes.toByteArray();
+    }
+
+    public static String readServerName(byte[] bytes) throws IOException {
+        try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(bytes))) {
+            if (!GET_SERVER.equals(in.readUTF())) {
+                return null;
+            }
+            String name = requireServer(in.readUTF());
+            if (in.available() != 0) {
+                throw new IOException("Invalid GetServer response");
+            }
+            return name;
+        }
+    }
+
+    private static String requireServer(String name) throws IOException {
+        // Forward treats these names as broadcast instructions. Never use them as return addresses.
+        if (name == null || name.isBlank() || "ALL".equalsIgnoreCase(name) || "ONLINE".equalsIgnoreCase(name)) {
+            throw new IOException("Missing or reserved proxy server name");
+        }
+        return name;
+    }
 
     public static byte[] encode(ProxyPacket packet) throws IOException {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
@@ -36,6 +66,8 @@ public final class ProxyPacketCodec {
             writeUuid(out, packet.source());
             writeUuid(out, packet.destination());
             out.writeLong(packet.createdAt());
+            out.writeUTF(packet.originServer() == null && packet.payload() instanceof ChannelMessage
+                    ? "" : requireServer(packet.originServer()));
             switch (packet.payload()) {
                 case Lookup lookup -> {
                     out.writeByte(0);
@@ -95,6 +127,7 @@ public final class ProxyPacketCodec {
             UUID source = readUuid(in);
             UUID destination = readUuid(in);
             long createdAt = in.readLong();
+            String originServer = in.readUTF();
             Payload payload = switch (in.readUnsignedByte()) {
                 case 0 -> new Lookup(in.readUTF());
                 case 1 -> new Found(requiredUuid(in), in.readUTF());
@@ -112,22 +145,38 @@ public final class ProxyPacketCodec {
             if (id == null || source == null || in.available() != 0) {
                 throw new IOException("Invalid cross-server envelope");
             }
-            return new ProxyPacket(id, source, destination, createdAt, payload);
+            if (originServer.isEmpty() && payload instanceof ChannelMessage) {
+                originServer = null;
+            } else {
+                requireServer(originServer);
+            }
+            return new ProxyPacket(id, source, destination, createdAt, originServer, payload);
         } catch (RuntimeException ex) {
             throw new IOException("Invalid cross-server message", ex);
         }
     }
 
-    public static byte[] forward(ProxyPacket packet, String playerName) throws IOException {
+    public static byte[] forward(ProxyPacket packet) throws IOException {
         byte[] payload = encode(packet);
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try (DataOutputStream out = new DataOutputStream(bytes)) {
-            out.writeUTF(playerName == null ? "Forward" : "ForwardToPlayer");
-            // ONLINE avoids queuing old chat for empty BungeeCord servers.
-            out.writeUTF(playerName == null ? "ONLINE" : playerName);
+            if (packet.payload() instanceof Lookup lookup) {
+                out.writeUTF("ForwardToPlayer");
+                out.writeUTF(lookup.name());
+            } else if (packet.payload() instanceof PrivateMessage message) {
+                out.writeUTF("ForwardToPlayer");
+                out.writeUTF(message.receiverName());
+            } else {
+                out.writeUTF("Forward");
+                // Only channel messages are public. Every response goes to the requesting backend.
+                out.writeUTF(packet.payload() instanceof ChannelMessage ? "ONLINE" : packet.originServer());
+            }
             out.writeUTF(SUBCHANNEL);
             out.writeShort(payload.length);
             out.write(payload);
+        }
+        if (bytes.size() > Short.MAX_VALUE) {
+            throw new IOException("Oversized proxy forwarding envelope");
         }
         return bytes.toByteArray();
     }

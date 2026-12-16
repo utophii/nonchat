@@ -29,7 +29,9 @@ storage:
   password: ""
 
 # Live messaging between backend servers on one Velocity or BungeeCord proxy.
-# Install nonchat on each backend. No proxy plugin is required.
+# Update all backends together. Protocol 3 uses GetServer to route replies.
+# Avoid the reserved proxy server names ALL and ONLINE.
+# No proxy plugin is required.
 # Velocity needs advanced.bungee-plugin-message-channel = true.
 cross-server:
   enabled: false

@@ -15,6 +15,7 @@ import org.bukkit.scheduler.BukkitTask;
 
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
+import com.nonxedy.nonchat.network.ProxyPacket.ChannelMessage;
 import com.nonxedy.nonchat.network.ProxyPacket.Found;
 import com.nonxedy.nonchat.network.ProxyPacket.Payload;
 import com.nonxedy.nonchat.network.ProxyPacket.Receipt;
@@ -26,6 +27,10 @@ public final class ProxyTransport implements PluginMessageListener, AutoCloseabl
     private final Consumer<ProxyPacket> handler;
     private final long timeoutMillis;
     private final Map<UUID, Pending> pending = new HashMap<>();
+    private final ArrayList<Consumer<String>> awaitingServer = new ArrayList<>();
+    private String localServer;
+    private Player discoveryCarrier;
+    private long discoveryDeadline;
     private final Cache<PacketKey, Boolean> seen = Caffeine.newBuilder()
             .maximumSize(10_000).expireAfterWrite(Duration.ofMinutes(1)).build();
     private final BukkitTask expiryTask;
@@ -44,44 +49,91 @@ public final class ProxyTransport implements PluginMessageListener, AutoCloseabl
         expiryTask = plugin.getServer().getScheduler().runTaskTimer(plugin, this::expire, 20L, 20L);
     }
 
-    public void request(Payload payload, String targetName, UUID destination,
+    public void request(Payload payload, UUID destination,
                         Class<? extends Payload> responseType, Consumer<ProxyPacket> callback) {
-        if (closed || pending.size() >= 1024) {
+        if (closed || pending.size() + awaitingServer.size() >= 1024) {
             callback.accept(null);
             return;
         }
-        ProxyPacket packet = new ProxyPacket(UUID.randomUUID(), instanceId, destination,
-                System.currentTimeMillis(), payload);
-        pending.put(packet.id(), new Pending(destination, responseType,
-                System.currentTimeMillis() + timeoutMillis, callback));
-        if (!send(packet, targetName)) {
-            pending.remove(packet.id());
-            callback.accept(null);
-        }
+        resolveLocalServer(name -> {
+            if (name == null || closed) {
+                callback.accept(null);
+                return;
+            }
+            ProxyPacket packet = new ProxyPacket(UUID.randomUUID(), instanceId, destination,
+                    System.currentTimeMillis(), name, payload);
+            pending.put(packet.id(), new Pending(destination, responseType, packet.createdAt() + timeoutMillis, callback));
+            if (!send(packet)) {
+                pending.remove(packet.id());
+                callback.accept(null);
+            }
+        });
     }
 
-    public void publish(Payload payload) {
-        send(new ProxyPacket(UUID.randomUUID(), instanceId, null, System.currentTimeMillis(), payload), null);
+    private void resolveLocalServer(Consumer<String> callback) {
+        if (localServer != null) {
+            callback.accept(localServer);
+            return;
+        }
+        // GetServer has no request ID. Share one lookup and only accept a reply on its connection.
+        if (awaitingServer.isEmpty()) {
+            discoveryCarrier = send(ProxyPacketCodec::getServer);
+            if (discoveryCarrier == null) {
+                callback.accept(null);
+                return;
+            }
+            discoveryDeadline = System.currentTimeMillis() + timeoutMillis;
+        }
+        awaitingServer.add(callback);
+    }
+
+    private void finishDiscovery(String name) {
+        discoveryCarrier = null;
+        localServer = name;
+        ArrayList<Consumer<String>> waiting = new ArrayList<>(awaitingServer);
+        awaitingServer.clear();
+        waiting.forEach(callback -> callback.accept(name));
+    }
+
+    public void publish(ChannelMessage payload) {
+        send(new ProxyPacket(UUID.randomUUID(), instanceId, null, System.currentTimeMillis(), null, payload));
     }
 
     public void respond(ProxyPacket request, Payload payload) {
-        send(new ProxyPacket(request.id(), instanceId, request.source(), System.currentTimeMillis(), payload), null);
+        if (request.originServer() != null) {
+            send(request.response(instanceId, payload));
+        }
     }
 
-    private boolean send(ProxyPacket packet, String targetName) {
+    // Validate the full envelope before delivery, then send these exact bytes after delivery.
+    Runnable prepareResponse(ProxyPacket request, Payload payload) throws IOException {
+        byte[] bytes = ProxyPacketCodec.forward(request.response(instanceId, payload));
+        return () -> send(() -> bytes);
+    }
+
+    private boolean send(ProxyPacket packet) {
+        return send(() -> ProxyPacketCodec.forward(packet)) != null;
+    }
+
+    @FunctionalInterface
+    private interface Encoder {
+        byte[] encode() throws IOException;
+    }
+
+    private Player send(Encoder message) {
         if (closed) {
-            return false;
+            return null;
         }
         Player carrier = plugin.getServer().getOnlinePlayers().stream().findFirst().orElse(null);
         if (carrier == null) {
-            return false;
+            return null;
         }
         try {
-            carrier.sendPluginMessage(plugin, ProxyPacketCodec.CHANNEL, ProxyPacketCodec.forward(packet, targetName));
-            return true;
+            carrier.sendPluginMessage(plugin, ProxyPacketCodec.CHANNEL, message.encode());
+            return carrier;
         } catch (IOException | IllegalArgumentException ex) {
             plugin.getLogger().warning("Could not relay cross-server message: " + ex.getMessage());
-            return false;
+            return null;
         }
     }
 
@@ -91,6 +143,13 @@ public final class ProxyTransport implements PluginMessageListener, AutoCloseabl
             return;
         }
         try {
+            if (discoveryCarrier == carrier && discoveryDeadline >= System.currentTimeMillis()) {
+                String name = ProxyPacketCodec.readServerName(bytes);
+                if (name != null) {
+                    finishDiscovery(name);
+                    return;
+                }
+            }
             ProxyPacket packet = ProxyPacketCodec.receive(bytes);
             if (packet == null || packet.source().equals(instanceId)
                     || (packet.destination() != null && !packet.destination().equals(instanceId))) {
@@ -121,6 +180,9 @@ public final class ProxyTransport implements PluginMessageListener, AutoCloseabl
 
     private void expire() {
         long now = System.currentTimeMillis();
+        if (discoveryCarrier != null && discoveryDeadline <= now) {
+            finishDiscovery(null);
+        }
         // Callbacks may create a new request, so remove expired entries first.
         ArrayList<Pending> expired = new ArrayList<>();
         pending.values().removeIf(request -> {
@@ -142,6 +204,7 @@ public final class ProxyTransport implements PluginMessageListener, AutoCloseabl
         ArrayList<Pending> abandoned = new ArrayList<>(pending.values());
         pending.clear();
         seen.invalidateAll();
+        finishDiscovery(null);
         abandoned.forEach(request -> request.callback().accept(null));
     }
 }
