@@ -466,6 +466,7 @@ roleplay-commands:
 # ==================================================
 # HOVER TEXT
 # Text that appears when hovering over a player's name in chat.
+# Use %player_name%, %player_displayname% or %essentials_nickname% in the channel format.
 # ==================================================
 hover-text:
   # Enable/disable the hover text feature.

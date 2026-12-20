@@ -7,7 +7,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.logging.Level;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -26,10 +25,8 @@ import com.nonxedy.nonchat.util.core.colors.ColorUtil;
 import com.nonxedy.nonchat.util.items.detection.ItemDetector;
 import com.nonxedy.nonchat.util.special.ping.PingDetector;
 
-import me.clip.placeholderapi.PlaceholderAPI;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.TextReplacementConfig;
-import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 
 /**
@@ -279,57 +276,35 @@ public class BaseChannel implements Channel {
 
     @Override
     public Component formatMessage(Player player, String message) {
-        String baseFormat = getFormat();
-
-        // Apply PlaceholderAPI to the entire format first
-        if (Bukkit.getPluginManager().getPlugin("PlaceholderAPI") != null) {
-            try {
-                baseFormat = PlaceholderAPI.setPlaceholders(player, baseFormat);
-            } catch (Exception e) {
-                Bukkit.getLogger().log(Level.WARNING, "Error processing format placeholders: {0}", e.getMessage());
-            }
-        }
+        ChannelFormat format = ChannelFormat.forPlayer(getFormat(), player);
+        String template = format.template();
+        TagResolver sender = format.senderResolver(player, hoverTextUtil);
 
         Plugin plugin = Bukkit.getPluginManager().getPlugin("nonchat");
         if (plugin instanceof Nonchat nonchatPlugin
                 && nonchatPlugin.getChatColorHook() != null && nonchatPlugin.getChatColorHook().isEnabled()) {
-            return formatMessageWithChatColor(player, message, baseFormat, nonchatPlugin);
+            Component body = colorMessageBody(player, message, nonchatPlugin);
+            return format.render(sender, body);
         }
 
-        // Check if the format contains MiniMessage gradients that might span across {message}
-        if (containsSpanningGradient(baseFormat)) {
-            return formatMessageWithSpanningGradient(player, message, baseFormat);
+        if (containsSpanningGradient(template)) {
+            return format.render(sender, processMessageContent(player, message, ""));
         }
 
-        // Split format into parts around {message} for traditional processing
-        String[] formatParts = baseFormat.split("\\{message\\}");
-        String beforeMessage = formatParts[0];
-        String afterMessage = formatParts.length > 1 ? formatParts[1] : "";
-
-        // Extract color from the end of beforeMessage to apply to the message
-        String inheritedColor = extractTrailingColor(beforeMessage);
-
-        // Parse format parts with colors and add hover functionality only to the player name
-        Component beforeMessageComponent = parseBeforeMessageWithHover(beforeMessage, player);
-        Component afterMessageComponent = ColorUtil.parseConfigComponent(afterMessage);
-
-        // Add hover functionality to the format parts (only to player name in beforeMessage)
-        afterMessageComponent = hoverTextUtil.addHoverToComponent(afterMessageComponent, player);
-
-        Component finalMessage = beforeMessageComponent
-            .append(processMessageContent(player, message, inheritedColor))
-            .append(afterMessageComponent);
-
-        return finalMessage;
+        String[] parts = template.split("\\{message\\}", -1);
+        String inheritedColor = extractTrailingColor(parts[0]);
+        Component body = processMessageContent(player, message, inheritedColor);
+        return Component.empty()
+                .append(ColorUtil.parseComponent(parts[0], sender))
+                .append(body)
+                .append(parts.length > 1 ? ColorUtil.parseComponent(parts[1], sender) : Component.empty());
     }
 
     /**
-     * Color the body before inserting it into the administrator's format. Inherited
-     * format colors (usually &f) must not be baked into the body: ChatColor's API
-     * preserves explicit component colors, so &f would hide the selected color.
-     * Component insertion also keeps links, item hovers and spanning gradients intact.
+     * ChatColor preserves explicit component colors. Apply the selection before
+     * inserting the body so the channel's inherited color cannot hide it.
      */
-    private Component formatMessageWithChatColor(Player player, String message, String format, Nonchat plugin) {
+    private Component colorMessageBody(Player player, String message, Nonchat plugin) {
         Component body = processMessageContent(player, message, "", false);
         body = plugin.getChatColorHook().applyColor(player, body);
         if (plugin.getConfigService().getBoolean("mentions.enabled", true)
@@ -340,22 +315,7 @@ public class BaseChannel implements Channel {
                     name -> Bukkit.getPlayerExact(name) != null);
         }
 
-        return formatMessageWithBody(player, format, body);
-    }
-
-    private Component formatMessageWithBody(Player player, String format, Component body) {
-        TagResolver messageResolver = Placeholder.component("nonchat_message", body);
-        String template = format.contains("{message}")
-                ? format.replace("{message}", "<nonchat_message>") : format + "<nonchat_message>";
-        int nameIndex = findVisibleTextIndex(template, player.getName());
-        if (nameIndex != -1) {
-            template = template.substring(0, nameIndex) + "<nonchat_sender>"
-                    + template.substring(nameIndex + player.getName().length());
-            Component name = hoverTextUtil.createHoverableText(player.getName(), player);
-            return ColorUtil.parseComponent(template, messageResolver,
-                    Placeholder.component("nonchat_sender", name));
-        }
-        return ColorUtil.parseComponent(template, messageResolver);
+        return body;
     }
 
     /**
@@ -388,18 +348,6 @@ public class BaseChannel implements Channel {
         return false;
     }
     
-    /**
-     * Formats a message when the format contains a spanning gradient
-     * @param player The player sending the message
-     * @param message The message content
-     * @param format The format string with spanning gradient
-     * @return Formatted component
-     */
-    private Component formatMessageWithSpanningGradient(Player player, String message, String format) {
-        Component body = processMessageContent(player, message, "");
-        return formatMessageWithBody(player, format, body);
-    }
-
     /**
      * Extracts the trailing color code from a format string
      * @param formatPart The format string to extract color from
@@ -648,79 +596,5 @@ public class BaseChannel implements Channel {
         // Parse once, then swap both placeholders in the parsed component
         Component parsed = LinkDetector.makeLinksClickable(processedMessage, player);
         return PingDetector.replacePingPlaceholders(player, ItemDetector.replaceItemPlaceholders(player, parsed));
-    }
-
-    /**
-     * Parses the beforeMessage part and adds hover only to the player name
-     * @param beforeMessage The part of the format before {message}
-     * @param player The player to get hover information for
-     * @return Component with hover only on the player name
-     */
-    private Component parseBeforeMessageWithHover(String beforeMessage, Player player) {
-        String playerName = player.getName();
-        int nameIndex = findVisibleTextIndex(beforeMessage, playerName);
-
-        if (nameIndex == -1) {
-            // If player name not found, add hover to the entire beforeMessage
-            return hoverTextUtil.addHoverToComponent(ColorUtil.parseConfigComponent(beforeMessage), player);
-        }
-
-        String beforeName = beforeMessage.substring(0, nameIndex);
-        String afterName = beforeMessage.substring(nameIndex + playerName.length());
-
-        // Extract trailing color from beforeName to apply to the player name
-        String trailingColor = extractTrailingColor(beforeName);
-
-        Component nameComponent;
-        if (!trailingColor.isEmpty()) {
-            // Remove the trailing color from beforeName if it's at the end
-            if (beforeName.endsWith(trailingColor)) {
-                beforeName = beforeName.substring(0, beforeName.length() - trailingColor.length());
-            }
-            // Create name component with the trailing color applied
-            Component coloredNameComponent = ColorUtil.parseConfigComponent(trailingColor + playerName);
-            nameComponent = hoverTextUtil.addHoverToComponent(coloredNameComponent, player);
-        } else {
-            nameComponent = hoverTextUtil.createHoverableText(playerName, player);
-        }
-
-        Component beforeComponent = ColorUtil.parseConfigComponent(beforeName);
-        Component afterComponent = ColorUtil.parseConfigComponent(afterName);
-
-        return beforeComponent.append(nameComponent).append(afterComponent);
-    }
-
-    /**
-     * Finds text only in visible content, skipping MiniMessage tags like
-     * <head:PlayerName> so formatting tags are not split in half.
-     *
-     * @param text The text to scan
-     * @param target The visible text to find
-     * @return Index of the first visible occurrence, or -1 if not found
-     */
-    private int findVisibleTextIndex(String text, String target) {
-        if (text == null || text.isEmpty() || target == null || target.isEmpty()) {
-            return -1;
-        }
-
-        boolean insideTag = false;
-
-        for (int i = 0; i <= text.length() - target.length(); i++) {
-            char current = text.charAt(i);
-
-            if (current == '<') {
-                insideTag = true;
-            }
-
-            if (!insideTag && text.regionMatches(i, target, 0, target.length())) {
-                return i;
-            }
-
-            if (current == '>') {
-                insideTag = false;
-            }
-        }
-
-        return -1;
     }
 }

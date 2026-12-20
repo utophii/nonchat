@@ -14,10 +14,7 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.event.HoverEvent;
 
-/**
- * Simple utility for adding hover text to existing components
- * Does not process colors or placeholders - just adds hover functionality
- */
+/** Builds the configured player tooltip and optional suggested command. */
 public class HoverTextUtil {
     private final List<String> hoverFormat;
     private final boolean enabled;
@@ -47,10 +44,7 @@ public class HoverTextUtil {
             return component;
         }
 
-        // Parse colors in hover text using ColorUtil
-        Component hoverComponent = ColorUtil.parseComponent(hoverText);
-        Component result = component
-            .hoverEvent(HoverEvent.showText(hoverComponent));
+        Component result = component.hoverEvent(HoverEvent.showText(ColorUtil.parseComponent(hoverText)));
 
         String click = buildClickCommand(player);
         if (!click.isEmpty()) {
@@ -66,27 +60,7 @@ public class HoverTextUtil {
      * @return Component with hover event and click event
      */
     public Component createHoverableText(String text, Player player) {
-        if (!enabled) {
-            return Component.text(text);
-        }
-
-        Component baseComponent = Component.text(text);
-        String hoverText = buildHoverText(player);
-        
-        if (hoverText.isEmpty()) {
-            return baseComponent;
-        }
-
-        // Parse colors in hover text using ColorUtil
-        Component hoverComponent = ColorUtil.parseComponent(hoverText);
-        Component result = baseComponent
-            .hoverEvent(HoverEvent.showText(hoverComponent));
-
-        String click = buildClickCommand(player);
-        if (!click.isEmpty()) {
-            result = result.clickEvent(ClickEvent.suggestCommand(click));
-        }
-        return result;
+        return addHoverToComponent(Component.text(text), player);
     }
 
     /**

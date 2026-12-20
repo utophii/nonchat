@@ -8,7 +8,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
@@ -18,7 +17,6 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.bukkit.Bukkit;
-import org.bukkit.entity.Player;
 import org.bukkit.inventory.PlayerInventory;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -31,6 +29,7 @@ import com.nonxedy.nonchat.api.InteractivePlaceholder;
 import com.nonxedy.nonchat.test.ChatColorFixture;
 import com.nonxedy.nonchat.util.chat.MentionPatterns;
 import com.nonxedy.nonchat.util.chat.formatting.HoverTextUtil;
+import com.nonxedy.nonchat.util.core.colors.ColorUtil;
 
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.TextReplacementConfig;
@@ -51,13 +50,7 @@ class BaseChannelChatColorTest {
         f = new ChatColorFixture();
         bukkit = mockStatic(Bukkit.class);
         bukkit.when(Bukkit::getPluginManager).thenReturn(f.manager);
-        hover = mock(HoverTextUtil.class);
-        when(hover.createHoverableText(anyString(), any(Player.class))).thenAnswer(invocation ->
-                Component.text((String) invocation.getArgument(0))
-                        .hoverEvent(HoverEvent.showText(Component.text("sender info")))
-                        .clickEvent(ClickEvent.suggestCommand("/msg Sender ")));
-        when(hover.addHoverToComponent(any(Component.class), any(Player.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
+        hover = new HoverTextUtil(List.of("sender info"), true, "/msg Sender ");
         f.hook.refresh();
     }
 
@@ -261,6 +254,41 @@ class BaseChannelChatColorTest {
     }
 
     @Test
+    void coloredEssentialsNicknameKeepsHoverAndClickAcrossColorResets() {
+        ChannelFormat format = new ChannelFormat("&b[Hades] <nonchat_sender>&r&d+ &8[&979&8] »", "§d§lNo§6va");
+        Component result = ColorUtil.parseComponent(format.template(), format.senderResolver(f.player, hover));
+        assertEquals("[Hades] Nova+ [79] »", plain(result));
+        assertColor(result, "No", NamedTextColor.LIGHT_PURPLE);
+        assertColor(result, "va", NamedTextColor.GOLD);
+        var characters = glyphs(result);
+        int start = plain(result).indexOf("Nova");
+        assertEquals(TextDecoration.State.TRUE, characters.get(start).style().decoration(TextDecoration.BOLD));
+        for (int i = 0; i < characters.size(); i++) {
+            boolean nickname = i >= start && i < start + "Nova".length();
+            var style = characters.get(i).style();
+            assertEquals(nickname ? HoverEvent.showText(Component.text("sender info")) : null, style.hoverEvent());
+            assertEquals(nickname ? ClickEvent.suggestCommand("/msg Sender ") : null, style.clickEvent());
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void neverAssignsSenderEventsToTheRestOfTheChannelFormat(boolean integration) {
+        if (!integration) when(f.nonchat.getChatColorHook()).thenReturn(null);
+        for (String format : List.of("&aSender {message}&6!", "<gradient:red:blue>Sender {message}!</gradient>",
+                "[Hades] {message}!", "{message}")) {
+            Component result = channel(format).formatMessage(f.player, "Sender");
+            var characters = glyphs(result);
+            for (int i = 0; i < characters.size(); i++) {
+                boolean name = format.contains("Sender") && i < "Sender".length();
+                var style = characters.get(i).style();
+                assertEquals(name, style.hoverEvent() != null, format);
+                assertEquals(name, style.clickEvent() != null, format);
+            }
+        }
+    }
+
+    @Test
     void supportsRepeatedMessagePlaceholdersWithoutRepeatedApiCalls() {
         f.api.tag("<red>");
         Component result = channel("&7{message} &8/ &f{message}").formatMessage(f.player, "hello");
@@ -361,7 +389,8 @@ class BaseChannelChatColorTest {
         f.config.set("interactive-placeholders.enabled", true);
         Component result = channel(FORMAT).formatMessage(f.player, "&cgo www.ex[ping].com x");
         assertEquals("[L] Sender » go www.ex0ms.com x!", plain(result));
-        for (var glyph : glyphs(result)) {
+        var glyphs = glyphs(result);
+        for (var glyph : glyphs.subList(plain(result).indexOf("go "), glyphs.size())) {
             assertNull(glyph.style().clickEvent(), plain(result));
         }
     }

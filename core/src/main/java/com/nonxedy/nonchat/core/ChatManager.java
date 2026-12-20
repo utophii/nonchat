@@ -25,6 +25,7 @@ import com.nonxedy.nonchat.api.Channel;
 import com.nonxedy.nonchat.api.ChannelAPI;
 import com.nonxedy.nonchat.api.event.NonchatChannelMessageEvent;
 import com.nonxedy.nonchat.chat.channel.BaseChannel;
+import com.nonxedy.nonchat.chat.channel.ChannelFormat;
 import com.nonxedy.nonchat.chat.channel.ChannelManager;
 import com.nonxedy.nonchat.chat.channel.ResolvedChannelMessage;
 import com.nonxedy.nonchat.command.impl.IgnoreCommand;
@@ -37,9 +38,7 @@ import com.nonxedy.nonchat.util.chat.MentionPatterns;
 import com.nonxedy.nonchat.util.special.mention.MentionNotifier;
 import com.nonxedy.nonchat.util.special.mention.MentionNotifier.RenderedMention;
 
-import me.clip.placeholderapi.PlaceholderAPI;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 
 public class ChatManager {
@@ -651,19 +650,8 @@ public class ChatManager {
      */
     private boolean broadcastMessage(Player sender, Component message, Channel channel, String originalMessage,
                                      Set<Player> recipients) {
-        // For console, create a simple message without our color modifications to avoid
-        // &f appearing
-        String consoleFormat = channel.getFormat();
-        if (Bukkit.getPluginManager().getPlugin("PlaceholderAPI") != null) {
-            try {
-                consoleFormat = PlaceholderAPI.setPlaceholders(sender, consoleFormat);
-            } catch (Exception e) {
-                plugin.logError("Error processing format placeholders for console: " + e.getMessage());
-            }
-        }
-        Component consoleMessage = ColorUtil.parseComponent(
-                consoleFormat.replace("{message}", "<nonchat_message>"),
-                Placeholder.component("nonchat_message", ColorUtil.parseComponent(originalMessage, sender)));
+        Component consoleMessage = ChannelFormat.resolve(channel.getFormat(), sender)
+                .renderForConsole(ColorUtil.parseComponent(originalMessage, sender));
 
         // Send to console with processed format
         try {
