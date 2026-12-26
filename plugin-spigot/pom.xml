@@ -71,6 +71,11 @@
       <artifactId>nonchat-v26_3_R1</artifactId>
       <version>${project.version}</version>
     </dependency>
+    <dependency>
+      <groupId>com.nonxedy.nonchat</groupId>
+      <artifactId>nonchat-v26_4_R1</artifactId>
+      <version>${project.version}</version>
+    </dependency>
   </dependencies>
 
   <build>

@@ -6,12 +6,15 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.List;
+import java.util.ServiceLoader;
 import java.util.jar.JarFile;
 
 import org.junit.jupiter.api.Test;
@@ -42,6 +45,29 @@ class PluginArtifactsIT {
                 assertSameResource(paper, spigot, name);
             }
         }
+    }
+
+    @Test
+    void bothJarsRegisterAdaptersForSupportedVersions() throws IOException {
+        var adapters = ServiceLoader.load(IPlatformAdapter.class).stream()
+                .map(ServiceLoader.Provider::get)
+                .toList();
+        try (var paper = paperJar(); var spigot = spigotJar()) {
+            assertAdaptersRegistered(paper, adapters);
+            assertAdaptersRegistered(spigot, adapters);
+        }
+
+        assertMatches(adapters, "1.21.5-R0.1-SNAPSHOT");
+        assertMatches(adapters, "1.21.6-R0.1-SNAPSHOT", "1.21.6");
+        assertMatches(adapters, "1.21.7-R0.1-SNAPSHOT", "1.21.6");
+        assertMatches(adapters, "26.1.2", "26.1");
+        assertMatches(adapters, "26.2", "26.2");
+        assertMatches(adapters, "26.3", "26.3");
+        assertMatches(adapters, "26.4", "26.4");
+        assertMatches(adapters, "26.4.1", "26.4");
+        assertMatches(adapters, "26.4.1.build.91-beta", "26.4");
+        assertMatches(adapters, "26.4.1-R0.1-SNAPSHOT", "26.4");
+        assertMatches(adapters, "26.40");
     }
 
     @Test
@@ -93,6 +119,24 @@ class PluginArtifactsIT {
         assertEquals(expected.getName(), provider, jar.getName());
         assertNotNull(jar.getJarEntry(provider.replace('.', '/') + ".class"),
                 () -> "Missing provider " + provider + " in " + jar.getName());
+    }
+
+    private static void assertAdaptersRegistered(JarFile jar, List<IPlatformAdapter> adapters) throws IOException {
+        var providers = new String(read(jar, SERVICES + IPlatformAdapter.class.getName()), UTF_8).lines().toList();
+        for (var adapter : adapters) {
+            String name = adapter.getClass().getName();
+            assertTrue(providers.contains(name), () -> "Unregistered " + name + " in " + jar.getName());
+            assertNotNull(jar.getJarEntry(name.replace('.', '/') + ".class"),
+                    () -> "Missing provider " + name + " in " + jar.getName());
+        }
+    }
+
+    private static void assertMatches(List<IPlatformAdapter> adapters, String version, String... expected) {
+        var matches = adapters.stream()
+                .filter(adapter -> adapter.supports(version))
+                .map(IPlatformAdapter::getSupportedVersion)
+                .toList();
+        assertEquals(List.of(expected), matches, version);
     }
 
     private static void assertSameResource(JarFile paper, JarFile spigot, String name) throws IOException {

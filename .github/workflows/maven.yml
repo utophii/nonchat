@@ -17,6 +17,7 @@ on:
       - 'v26_1_R1/**'
       - 'v26_2_R1/**'
       - 'v26_3_R1/**'
+      - 'v26_4_R1/**'
   pull_request:
     branches: [ "main", "dev" ]
     paths:
@@ -33,6 +34,7 @@ on:
       - 'v26_1_R1/**'
       - 'v26_2_R1/**'
       - 'v26_3_R1/**'
+      - 'v26_4_R1/**'
 
 concurrency:
   group: maven-${{ github.workflow }}-${{ github.ref }}

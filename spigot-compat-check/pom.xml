@@ -168,6 +168,7 @@
                 <source>../v26_1_R1/src/main/java</source>
                 <source>../v26_2_R1/src/main/java</source>
                 <source>../v26_3_R1/src/main/java</source>
+                <source>../v26_4_R1/src/main/java</source>
               </sources>
             </configuration>
           </execution>
