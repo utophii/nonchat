@@ -14,6 +14,7 @@ import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.server.TabCompleteEvent;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.plugin.Plugin;
 import org.jetbrains.annotations.Nullable;
@@ -22,6 +23,7 @@ import com.nonxedy.nonchat.api.IMessageHandler;
 
 import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.HoverEvent;
 
 /** Server APIs that differ between Paper and Spigot. Each distribution supplies one implementation. */
 public interface ServerPlatform {
@@ -52,6 +54,8 @@ public interface ServerPlatform {
     @Nullable Component displayName(ItemMeta meta);
 
     @Nullable List<Component> lore(ItemMeta meta);
+
+    @Nullable HoverEvent<HoverEvent.ShowItem> itemHover(ItemStack item);
 
     Locale locale(Player player);
 

@@ -6,6 +6,7 @@ import java.util.Locale;
 import org.bukkit.Material;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
 
 import com.nonxedy.nonchat.platform.Platforms;
 import com.nonxedy.nonchat.util.core.debugging.Debugger;
@@ -94,9 +95,9 @@ public class ItemLocalizationUtil {
             return Component.translatable("item.minecraft.air");
         }
         
-        // Check if item has custom display name - use that instead of translating
-        if (item.hasItemMeta() && item.getItemMeta().hasDisplayName()) {
-            return Platforms.current().displayName(item.getItemMeta());
+        ItemMeta meta = item.getItemMeta();
+        if (meta != null && (meta.hasDisplayName() || meta.hasItemName())) {
+            return Platforms.current().displayName(meta);
         }
         
         // Get the translation key for this item
@@ -140,10 +141,9 @@ public class ItemLocalizationUtil {
             return "Air";
         }
         
-        // Check if item has custom display name
-        if (item.hasItemMeta() && item.getItemMeta().hasDisplayName()) {
-            return PlainTextComponentSerializer.plainText()
-                    .serialize(Platforms.current().displayName(item.getItemMeta()));
+        ItemMeta meta = item.getItemMeta();
+        if (meta != null && (meta.hasDisplayName() || meta.hasItemName())) {
+            return PlainTextComponentSerializer.plainText().serialize(Platforms.current().displayName(meta));
         }
         
         // Get the translation key for this item

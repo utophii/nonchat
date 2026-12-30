@@ -35,6 +35,24 @@ class BungeeComponentsRoundTripTest {
     }
 
     @Test
+    void preservesModernItemHoversInChatAndTranslationArguments() {
+        Component helmet = JSON.deserialize("""
+                {"text":"Helmet","hover_event":{"action":"show_item","id":"minecraft:netherite_helmet",
+                  "components":{"minecraft:tooltip_style":"demo:fallen_angel",
+                    "minecraft:custom_name":{"text":"Helmet","color":"red"},
+                    "minecraft:lore":[{"text":"Armor +4","font":"demo:icons"}],
+                    "minecraft:enchantments":{"demo:thrive":5,"minecraft:protection":10},
+                    "minecraft:tooltip_display":{"hidden_components":["minecraft:attribute_modifiers"]}}}}
+                """);
+        Component stack = JSON.deserialize("""
+                {"text":"Stone","hover_event":{"action":"show_item","id":"minecraft:stone","count":32}}
+                """);
+        roundTrips(helmet);
+        roundTrips(Component.text("Look ").append(helmet).appendSpace().append(stack));
+        roundTrips(Component.translatable("chat.type.text", Component.text("Sam"), helmet));
+    }
+
+    @Test
     void preservesRemoteHeadsOrSubstitutesTextOnOlderServers() {
         Component head = Component.object(ObjectContents.playerHead().name("Notch").build());
         Component incoming = messageWithHead(head);

@@ -269,38 +269,7 @@ public class ConfigService implements IConfigurable {
                         customPlaceholdersSection.getConfigurationSection(placeholderKey);
 
                     if (placeholderConfig != null && placeholderConfig.getBoolean("enabled", false)) {
-                        String displayName = placeholderConfig.getString("display-name", placeholderKey);
-                        String description = placeholderConfig.getString("description", "");
-                        String permission = placeholderConfig.getString("permission", "");
-                        String activationKey = placeholderConfig.getString("placeholder", placeholderKey);
-                        String format = placeholderConfig.getString("format", "[" + activationKey + "]");
-                        List<String> hoverText = placeholderConfig.getStringList("hover-text");
-
-                        // Click action
-                        String clickActionType = "none";
-                        String clickActionValue = "";
-                        ConfigurationSection clickActionSection =
-                            placeholderConfig.getConfigurationSection("click-action");
-                        if (clickActionSection != null) {
-                            clickActionType = clickActionSection.getString("type", "none");
-                            clickActionValue = clickActionSection.getString("value", "");
-                        }
-
-                        // Create and register the placeholder
-                        ConfigurablePlaceholder placeholder = new ConfigurablePlaceholder(
-                            placeholderKey,
-                            activationKey,
-                            displayName,
-                            description,
-                            true, // Already checked enabled above
-                            permission,
-                            format,
-                            hoverText,
-                            clickActionType,
-                            clickActionValue
-                        );
-
-                        placeholderManager.registerPlaceholder(placeholder);
+                        placeholderManager.registerPlaceholder(new ConfigurablePlaceholder(placeholderKey, placeholderConfig));
                         loadedCount++;
                     }
                 }

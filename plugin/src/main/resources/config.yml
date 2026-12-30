@@ -97,12 +97,10 @@ interactive-placeholders:
       description: "Shows the item currently held in main hand with customizable format and hover information"
       permission: ""
       format: "&f[{item_name}]"
-      hover-text:
-        - "&#FFAFFBItem ID: &f{item_id}"
-        - "&#FFAFFBAmount: &f{item_amount}"
-        - "&#FFAFFBLore: &f{item_lore}"
-        - "&#FFAFFBEnchantments: &f{item_enchantments}"
-        - "&#FFAFFBDurability: &f{item_durability}"
+      # Use Minecraft's item tooltip, including enchantments and resource pack styling.
+      # For custom text, use a list such as ["{item_name}", "{item_lore}"].
+      # Set this to [] to disable the hover.
+      hover-text: native
       click-action:
         type: "none"
 

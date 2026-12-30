@@ -2,9 +2,11 @@ package com.nonxedy.nonchat.platform.paper;
 
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.BooleanSupplier;
 
 import org.bukkit.Bukkit;
@@ -17,6 +19,7 @@ import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.server.TabCompleteEvent;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.plugin.Plugin;
 import org.jetbrains.annotations.Nullable;
@@ -27,13 +30,24 @@ import com.nonxedy.nonchat.platform.Platforms;
 import com.nonxedy.nonchat.platform.ServerPlatform;
 
 import net.kyori.adventure.bossbar.BossBar;
+import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.ObjectComponent;
+import net.kyori.adventure.text.event.HoverEvent;
+import net.kyori.adventure.text.event.HoverEvent.ShowItem;
 import net.kyori.adventure.text.object.ObjectContents;
 import net.kyori.adventure.title.Title;
 import net.kyori.adventure.util.Ticks;
 
 public final class PaperPlatform implements ServerPlatform {
+    // Chat recipients can inspect the whole payload, including plugin data and container contents.
+    private static final Set<Key> TOOLTIP_COMPONENTS = Set.of(
+            Key.key("custom_name"), Key.key("item_name"), Key.key("lore"), Key.key("rarity"),
+            Key.key("tooltip_style"), Key.key("tooltip_display"), Key.key("enchantments"),
+            Key.key("stored_enchantments"), Key.key("attribute_modifiers"), Key.key("unbreakable"),
+            Key.key("trim"), Key.key("dyed_color"), Key.key("potion_contents"), Key.key("potion_duration_scale"),
+            Key.key("suspicious_stew_effects"), Key.key("instrument"), Key.key("jukebox_playable"));
+
     @Override
     public String name() {
         return "Paper";
@@ -104,12 +118,23 @@ public final class PaperPlatform implements ServerPlatform {
 
     @Override
     public @Nullable Component displayName(ItemMeta meta) {
-        return meta.displayName();
+        return !meta.hasDisplayName() && meta.hasItemName() ? meta.itemName() : meta.displayName();
     }
 
     @Override
     public @Nullable List<Component> lore(ItemMeta meta) {
         return meta.lore();
+    }
+
+    @Override
+    public HoverEvent<ShowItem> itemHover(ItemStack item) {
+        return item.asHoverEvent(PaperPlatform::tooltipData);
+    }
+
+    static ShowItem tooltipData(ShowItem item) {
+        var components = new HashMap<>(item.dataComponents());
+        components.keySet().retainAll(TOOLTIP_COMPONENTS);
+        return item.dataComponents(components);
     }
 
     @Override

@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import org.bukkit.Bukkit;
+import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
@@ -14,12 +15,12 @@ import org.jetbrains.annotations.NotNull;
 import com.nonxedy.nonchat.api.InteractivePlaceholder;
 import com.nonxedy.nonchat.platform.Platforms;
 import com.nonxedy.nonchat.util.core.colors.ColorUtil;
+import com.nonxedy.nonchat.util.items.display.ItemDisplayUtil;
 import com.nonxedy.nonchat.util.items.localization.ItemLocalizationUtil;
 
 import me.clip.placeholderapi.PlaceholderAPI;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.JoinConfiguration;
-import net.kyori.adventure.text.TextReplacementConfig;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.event.HoverEvent;
 import net.kyori.adventure.text.minimessage.MiniMessage;
@@ -38,9 +39,19 @@ public class ConfigurablePlaceholder implements InteractivePlaceholder {
     private final String description;
     private boolean enabled;
     private String permission;
-    private String format;
-    private List<String> hoverText;
+    private final String format;
+    private final List<String> hoverText;
+    private boolean nativeItemHover;
     private ClickAction clickAction;
+
+    public ConfigurablePlaceholder(String key, ConfigurationSection config) {
+        this(key, config.getString("placeholder", key), config.getString("display-name", key),
+                config.getString("description", ""), config.getBoolean("enabled", false),
+                config.getString("permission", ""), config.getString("format"), config.getStringList("hover-text"),
+                config.getString("click-action.type", "none"), config.getString("click-action.value", ""));
+        nativeItemHover = key.equals("item") && config.get("hover-text") instanceof String mode
+                && mode.equalsIgnoreCase("native");
+    }
 
     public ConfigurablePlaceholder(String placeholder, String activationKey, String displayName, String description,
             boolean enabled, String permission, String format, List<String> hoverText,
@@ -51,7 +62,7 @@ public class ConfigurablePlaceholder implements InteractivePlaceholder {
         this.description = description;
         this.enabled = enabled;
         this.permission = permission != null ? permission : "";
-        this.format = format != null && !format.isEmpty() ? format : "[" + placeholder + "]";
+        this.format = format != null && !format.isEmpty() ? format : "[" + this.activationKey + "]";
         this.hoverText = hoverText;
 
         if (clickActionType != null && clickActionValue != null && !clickActionType.equals("none")) {
@@ -109,40 +120,18 @@ public class ConfigurablePlaceholder implements InteractivePlaceholder {
     }
 
     private Component processItemPlaceholder(Player player) {
-        // Process the format string
-        Component processedComponent = ColorUtil.parseComponent(format);
-        
-        // Get the item
         ItemStack item = player.getInventory().getItemInMainHand();
-        
-        if (item == null || item.getType().isAir()) {
-            // Replace with Air for empty hand
-            processedComponent = processedComponent.replaceText(TextReplacementConfig.builder()
-                    .matchLiteral("{item_name}")
-                    .replacement(Component.text("Air"))
-                    .build());
-            processedComponent = processedComponent.replaceText(TextReplacementConfig.builder()
-                    .matchLiteral("{item_amount}")
-                    .replacement(Component.text("0"))
-                    .build());
-        } else {
-            // Get the localized item name component (this will be translated when sent to player)
-            Component itemNameComponent = ItemLocalizationUtil.createTranslatableItemComponent(item);
-            
-            // Replace placeholders at Component level (preserves translatable component)
-            processedComponent = processedComponent.replaceText(TextReplacementConfig.builder()
-                    .matchLiteral("{item_name}")
-                    .replacement(itemNameComponent)
-                    .build());
-            
-            processedComponent = processedComponent.replaceText(TextReplacementConfig.builder()
-                    .matchLiteral("{item_amount}")
-                    .replacement(Component.text(String.valueOf(item.getAmount())))
-                    .build());
-        }
+        boolean empty = item == null || item.getType().isAir() || item.getAmount() <= 0;
+        Component name = empty ? Component.text("Air") : ItemLocalizationUtil.createTranslatableItemComponent(item);
+        Component amount = Component.text(empty ? 0 : item.getAmount());
+        // Insert the name last so tokens inside a custom item name stay literal.
+        Component processedComponent = ColorUtil.parseComponent(format)
+                .replaceText(builder -> builder.matchLiteral("{item_amount}").replacement(amount))
+                .replaceText(builder -> builder.matchLiteral("{item_name}").replacement(name));
 
-        // Add hover text from config if configured
-        if (hoverText != null && !hoverText.isEmpty()) {
+        if (nativeItemHover) {
+            processedComponent = processedComponent.hoverEvent(ItemDisplayUtil.createItemHoverEvent(item));
+        } else if (hoverText != null && !hoverText.isEmpty()) {
             Component hoverComponent = createHoverComponent(player);
             processedComponent = processedComponent.hoverEvent(HoverEvent.showText(hoverComponent));
         }
@@ -256,7 +245,7 @@ public class ConfigurablePlaceholder implements InteractivePlaceholder {
         ItemMeta meta = item.getItemMeta();
         if (text.contains("{item_name}")) {
             // String templates need a readable fallback when the server has no translations.
-            String itemName = meta != null && meta.hasDisplayName()
+            String itemName = meta != null && (meta.hasDisplayName() || meta.hasItemName())
                     ? LegacyComponentSerializer.legacySection().serialize(Platforms.current().displayName(meta))
                     : ItemLocalizationUtil.getTranslatedItemName(item, Platforms.current().locale(player).toString());
             text = text.replace("{item_name}", itemName);

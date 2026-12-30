@@ -2,6 +2,8 @@ package com.nonxedy.nonchat.config;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 
 import org.bukkit.configuration.InvalidConfigurationException;
@@ -69,6 +71,20 @@ class ConfigUpdaterTest {
 
         assertFalse(result.changed());
         assertNull(result.content());
+    }
+
+    @Test
+    void defaultsToNativeItemHoverAndPreservesExistingLists() throws Exception {
+        String path = "interactive-placeholders.custom-placeholders.item.hover-text";
+        String template = Files.readString(Path.of("../plugin/src/main/resources/config.yml"));
+        assertEquals("native", load(template).get(path));
+        for (var lines : List.of(List.of("1x {item_name}", "{item_lore}", "{item_durability}"), List.of())) {
+            YamlConfiguration current = new YamlConfiguration();
+            current.set(path, lines);
+            ConfigUpdater.Result result = ConfigUpdater.update(template, current.saveToString(), null);
+            assertEquals(lines, load(result.content()).get(path));
+            assertFalse(ConfigUpdater.update(template, result.content(), null).changed());
+        }
     }
 
     @Test

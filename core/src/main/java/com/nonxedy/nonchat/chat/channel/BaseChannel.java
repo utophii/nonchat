@@ -516,18 +516,14 @@ public class BaseChannel implements Channel {
      * Legacy method for processing messages with old placeholder system
      */
     private Component processLegacyMessageContent(Player player, String message, String inheritedColor) {
-        boolean hasItem = message.toLowerCase().contains("[item]");
-        boolean hasPing = message.toLowerCase().contains("[ping]");
-
-        if (hasItem && hasPing) {
-            return processBothPlaceholders(player, message, inheritedColor);
-        } else if (hasItem) {
-            return processItemPlaceholderWithColorPermission(player, message, inheritedColor);
-        } else if (hasPing) {
-            return processPingPlaceholderWithColorPermission(player, message, inheritedColor);
-        } else {
-            return processMessageWithColorPermission(player, message, inheritedColor);
+        Component parsed = processMessageWithColorPermission(player, message, inheritedColor);
+        if (!message.contains("[")) {
+            return parsed;
         }
+        // The item activation name is configurable, including in messages with legacy colors.
+        Component withItems = ItemDetector.replaceItemPlaceholders(player, parsed);
+        return message.toLowerCase().contains("[ping]")
+                ? PingDetector.replacePingPlaceholders(player, withItems) : withItems;
     }
 
     /**
@@ -538,63 +534,5 @@ public class BaseChannel implements Channel {
         String processedMessage = withInheritedColor(player, message, inheritedColor);
 
         return LinkDetector.makeLinksClickable(processedMessage, player);
-    }
-
-    /**
-     * Processes item placeholder with color permission check
-     */
-    private Component processItemPlaceholderWithColorPermission(Player player, String message, String inheritedColor) {
-        // Check if item placeholders are enabled
-        Plugin plugin = Bukkit.getPluginManager().getPlugin("nonchat");
-        boolean itemEnabled = true;
-
-        if (plugin instanceof Nonchat nonchatPlugin) {
-            itemEnabled = nonchatPlugin.getConfig().getBoolean("interactive-placeholders.item-enabled", true);
-        }
-
-        if (!itemEnabled) {
-            return processMessageWithColorPermission(player, message, inheritedColor);
-        }
-
-        // Keep the format color, strip only the sender's own formatting
-        String processedMessage = withInheritedColor(player, message, inheritedColor);
-
-        return ItemDetector.processItemPlaceholders(player, processedMessage);
-    }
-
-    /**
-     * Processes ping placeholder with color permission check
-     */
-    private Component processPingPlaceholderWithColorPermission(Player player, String message, String inheritedColor) {
-        // Check if ping placeholders are enabled
-        Plugin plugin = Bukkit.getPluginManager().getPlugin("nonchat");
-        boolean pingEnabled = true;
-
-        if (plugin instanceof Nonchat nonchatPlugin) {
-            pingEnabled = nonchatPlugin.getConfig().getBoolean("interactive-placeholders.ping-enabled", true);
-        }
-
-        if (!pingEnabled) {
-            return processMessageWithColorPermission(player, message, inheritedColor);
-        }
-
-        // Keep the format color, strip only the sender's own formatting
-        String processedMessage = withInheritedColor(player, message, inheritedColor);
-
-        return PingDetector.processPingPlaceholders(player, processedMessage);
-    }
-
-    /**
-     * Processes both item and ping placeholders with color permission check.
-     * Both placeholders go through the same helpers as messages with only one of them,
-     * so they follow ping-format and the global interactive-placeholders switch.
-     */
-    private Component processBothPlaceholders(Player player, String message, String inheritedColor) {
-        // Keep the format color, strip only the sender's own formatting
-        String processedMessage = withInheritedColor(player, message, inheritedColor);
-
-        // Parse once, then swap both placeholders in the parsed component
-        Component parsed = LinkDetector.makeLinksClickable(processedMessage, player);
-        return PingDetector.replacePingPlaceholders(player, ItemDetector.replaceItemPlaceholders(player, parsed));
     }
 }

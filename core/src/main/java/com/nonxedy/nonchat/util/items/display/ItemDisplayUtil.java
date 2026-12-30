@@ -1,10 +1,8 @@
 package com.nonxedy.nonchat.util.items.display;
 
-import java.util.ArrayList;
-import java.util.List;
-
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
+import org.jetbrains.annotations.Nullable;
 
 import com.nonxedy.nonchat.platform.Platforms;
 import com.nonxedy.nonchat.util.items.localization.ItemLocalizationUtil;
@@ -13,7 +11,6 @@ import com.nonxedy.nonchat.util.lang.TranslationUtil;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.HoverEvent;
 import net.kyori.adventure.text.format.NamedTextColor;
-import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 
 /**
@@ -78,91 +75,18 @@ public class ItemDisplayUtil {
         }
     }
     
-    /**
-     * Creates a hover event containing item information
-     * This method is public to allow direct access from ItemDetector
-     * @param item The item to create hover event for
-     * @return HoverEvent with item information
-     */
-    public static HoverEvent<Component> createItemHoverEvent(ItemStack item) {
-        Component hoverText = createItemHoverText(item);
-        return HoverEvent.showText(hoverText);
+    public static @Nullable HoverEvent<HoverEvent.ShowItem> createItemHoverEvent(ItemStack item) {
+        if (item == null || item.getType().isAir() || item.getAmount() <= 0) {
+            return null;
+        }
+        // Minecraft limits hover stacks to 1..99 items, even if a plugin allows larger stacks.
+        if (item.getAmount() > 99) {
+            item = item.clone();
+            item.setAmount(1);
+        }
+        return Platforms.current().itemHover(item);
     }
-    
-    /**
-     * Creates a component containing item information with client-side localization
-     * @param item The item to create component for
-     * @return Component with item information
-     */
-    private static Component createItemHoverText(ItemStack item) {
-        List<Component> lines = new ArrayList<>();
-        
-        // Add item name - preserve original formatting if it has custom display name
-        if (item.hasItemMeta() && item.getItemMeta().hasDisplayName()) {
-            // Use the original display name component with all formatting
-            Component displayNameComponent = Platforms.current().displayName(item.getItemMeta())
-                .decoration(TextDecoration.ITALIC, false)
-                .decoration(TextDecoration.BOLD, false);
-            lines.add(displayNameComponent);
-        } else {
-            // Use translatable component for automatic client-side localization
-            Component translatableComponent = ItemLocalizationUtil.createTranslatableItemComponent(item)
-                .color(NamedTextColor.WHITE)
-                .decoration(TextDecoration.ITALIC, false)
-                .decoration(TextDecoration.BOLD, false);
-            lines.add(translatableComponent);
-        }
-        
-        // Add enchantment information if item is enchanted
-        if (item.hasItemMeta() && item.getItemMeta().hasEnchants()) {
-            // Add a blank line after name
-            lines.add(Component.text(""));
-            
-            // Get all enchantments with translatable names
-            item.getEnchantments().forEach((enchantment, level) -> {
-                // Use translatable component for enchantment name
-                Component enchantmentComponent = ItemLocalizationUtil.getLocalizedEnchantmentComponent(enchantment);
-                String enchLevel = formatEnchantmentLevel(level);
-                
-                // Add enchantment line
-                Component enchantmentLine = enchantmentComponent
-                    .append(Component.text(" " + enchLevel))
-                    .color(NamedTextColor.GRAY)
-                    .decoration(TextDecoration.ITALIC, false);
-                
-                lines.add(enchantmentLine);
-            });
-        }
-        
-        // Add lore if exists
-        if (item.hasItemMeta() && item.getItemMeta().hasLore()) {
-            List<Component> lore = Platforms.current().lore(item.getItemMeta());
-            
-            if (lore != null && !lore.isEmpty()) {
-                // Add a blank line after name
-                lines.add(Component.text(""));
-                
-                // Add each lore line (already as Component)
-                for (Component loreLine : lore) {
-                    lines.add(loreLine);
-                }
-            }
-        }
-        
-        // Combine all lines with newlines
-        Component result = Component.empty();
-        for (int i = 0; i < lines.size(); i++) {
-            result = result.append(lines.get(i));
-            
-            // Add newline after each line except the last
-            if (i < lines.size() - 1) {
-                result = result.append(Component.newline());
-            }
-        }
-        
-        return result;
-    }
-    
+
     /**
      * Gets the display name of an item (fallback method)
      * @param item The item to get name for
@@ -200,27 +124,6 @@ public class ItemDisplayUtil {
         }
         
         return result.toString();
-    }
-    
-    /**
-     * Formats an enchantment level using Roman numerals
-     * @param level The enchantment level
-     * @return Formatted level as Roman numeral
-     */
-    private static String formatEnchantmentLevel(int level) {
-        return switch (level) {
-            case 1 -> "I";
-            case 2 -> "II";
-            case 3 -> "III";
-            case 4 -> "IV";
-            case 5 -> "V";
-            case 6 -> "VI";
-            case 7 -> "VII";
-            case 8 -> "VIII";
-            case 9 -> "IX";
-            case 10 -> "X";
-            default -> String.valueOf(level);
-        };
     }
     
     /**

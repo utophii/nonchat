@@ -7,6 +7,8 @@ import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 
 import com.nonxedy.nonchat.Nonchat;
+import com.nonxedy.nonchat.api.InteractivePlaceholder;
+import com.nonxedy.nonchat.util.InteractivePlaceholderManager;
 import com.nonxedy.nonchat.util.chat.filters.LinkDetector;
 import com.nonxedy.nonchat.util.items.display.ItemDisplayUtil;
 
@@ -55,6 +57,22 @@ public class ItemDetector {
 
             if (!globalEnabled || !itemEnabled) {
                 return message;
+            }
+
+            InteractivePlaceholderManager manager = nonchatPlugin.getPlaceholderManager();
+            if (manager != null) {
+                String name = nonchatPlugin.getConfig()
+                        .getString("interactive-placeholders.custom-placeholders.item.placeholder", "item");
+                InteractivePlaceholder placeholder = manager.getUsablePlaceholder(player, name);
+                if (placeholder == null) {
+                    return message;
+                }
+                Pattern pattern = name.equalsIgnoreCase("item") ? ITEM_PATTERN
+                        : Pattern.compile("\\[" + Pattern.quote(name) + "\\]", Pattern.CASE_INSENSITIVE);
+                return message.replaceText(TextReplacementConfig.builder()
+                        .match(pattern)
+                        .replacement(matched -> placeholder.process(player))
+                        .build());
             }
         }
 

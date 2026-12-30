@@ -68,6 +68,15 @@ public class InteractivePlaceholderManager {
         return placeholders.get(placeholderName.toLowerCase());
     }
 
+    public @Nullable InteractivePlaceholder getUsablePlaceholder(Player player, String name) {
+        InteractivePlaceholder placeholder = getPlaceholder(name);
+        if (placeholder == null || !placeholder.isEnabled()) {
+            return null;
+        }
+        String permission = placeholder.getPermission();
+        return permission == null || permission.isEmpty() || player.hasPermission(permission) ? placeholder : null;
+    }
+
     /**
      * Checks if a placeholder is registered
      *
@@ -125,27 +134,10 @@ public class InteractivePlaceholderManager {
                 }
             }
 
-            String placeholderName = matcher.group(1).toLowerCase();
-            String arguments = matcher.group(2);
-            InteractivePlaceholder placeholder = getPlaceholder(placeholderName);
-
-            if (placeholder != null && placeholder.isEnabled()) {
-                String permission = placeholder.getPermission();
-                if (permission == null || permission.isEmpty()
-                        || player.hasPermission(permission)) {
-                    String[] args = arguments != null
-                            ? arguments.split(":")
-                            : new String[0];
-                    parts.add(placeholder.process(player, args));
-                    // Do NOT update currentColor from placeholder's internal formatting.
-                    // The placeholder is self-contained (e.g. white "[📍]") and
-                    // the following text must resume with currentColor (suffix color).
-                } else {
-                    // No permission — render as plain text but preserve color
-                    String raw = matcher.group();
-                    String toParse = !currentColor.isEmpty() && !startsWithColor(raw) ? currentColor + raw : raw;
-                    parts.add(LinkDetector.makeLinksClickable(toParse, player));
-                }
+            InteractivePlaceholder placeholder = getUsablePlaceholder(player, matcher.group(1));
+            if (placeholder != null) {
+                String arguments = matcher.group(2);
+                parts.add(placeholder.process(player, arguments != null ? arguments.split(":") : new String[0]));
             } else {
                 String raw = matcher.group();
                 String toParse = !currentColor.isEmpty() && !startsWithColor(raw) ? currentColor + raw : raw;

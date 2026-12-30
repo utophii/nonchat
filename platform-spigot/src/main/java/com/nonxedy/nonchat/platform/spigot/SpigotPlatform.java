@@ -18,6 +18,7 @@ import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.server.TabCompleteEvent;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.plugin.Plugin;
 import org.jetbrains.annotations.Nullable;
@@ -29,6 +30,7 @@ import com.nonxedy.nonchat.platform.ServerPlatform;
 
 import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.HoverEvent;
 import net.md_5.bungee.api.ChatMessageType;
 import net.md_5.bungee.api.chat.BaseComponent;
 import net.md_5.bungee.chat.ComponentSerializer;
@@ -136,13 +138,21 @@ public final class SpigotPlatform implements ServerPlatform {
 
     @Override
     public @Nullable Component displayName(ItemMeta meta) {
-        return meta.hasDisplayName() ? BungeeComponents.fromLegacy(meta.getDisplayName()) : null;
+        if (meta.hasDisplayName()) {
+            return BungeeComponents.fromLegacy(meta.getDisplayName());
+        }
+        return meta.hasItemName() ? BungeeComponents.fromLegacy(meta.getItemName()) : null;
     }
 
     @Override
     public @Nullable List<Component> lore(ItemMeta meta) {
         List<String> lore = meta.getLore();
         return lore == null ? null : lore.stream().map(BungeeComponents::fromLegacy).toList();
+    }
+
+    @Override
+    public @Nullable HoverEvent<HoverEvent.ShowItem> itemHover(ItemStack item) {
+        return SpigotItemHover.create(item);
     }
 
     @Override
